@@ -17,9 +17,9 @@ from collections import deque
 import threading
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import PoseStamped
-from sensor_msgs.msg import JointState
+from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Bool
-from tf.transformations import quaternion_matrix
+from tf.transformations import euler_from_quaternion, quaternion_from_euler, quaternion_matrix
 
 from b166er_whole_body_control.msg import RobotState
 from b166er_whole_body_control.kinematics import (
@@ -79,6 +79,36 @@ class StateEstimator:
 
         self._base_odom  = None
         self._t265_odom  = None
+
+        # RUMO DA BASE PELA IMU (2026-12-01). Na bancada, num giro no lugar
+        # de ~50° pelo comando, a odometria do Pioneer marcou +50,8° e o robô
+        # girou ~5° (IMU +5,1/+5,8, T265 6,0, olho ~5): o skid-steer arrasta
+        # as rodas e a odometria conta o giro DELAS. Em linha reta acerta
+        # (10 cm medidos). Com base_yaw_source=imu a pose da base passa a
+        # ser montada aqui: rumo pela IMU, distância percorrida pela
+        # odometria (projeção do passo dela no rumo DELA, que é como ela o
+        # integrou), x/y reintegrados no rumo da IMU.
+        # SÓ COM A IMU NO CHASSI (imu_mount:=chassi): no L1 o yaw da IMU é
+        # rumo da base + q1 + π, e o J1 não tem encoder. Por isso o padrão
+        # continua "odom" até a IMU ser movida no robô.
+        # imu_yaw_mode: "gyro" integra o giroscópio z (não depende da bússola,
+        # que perto dos motores das rodas pode se perder); "orientation" usa
+        # a orientação da IMU (bússola + giro do próprio AHRS).
+        self._yaw_src     = rospy.get_param('~base_yaw_source', 'odom')
+        self._imu_topic   = rospy.get_param('~imu_topic', '/imu/data')
+        self._imu_mode    = rospy.get_param('~imu_yaw_mode', 'gyro')
+        self._imu_timeout = float(rospy.get_param('~imu_timeout', 0.5))   # s
+        self._imu_t       = None     # stamp da última IMU
+        self._imu_yaw_ori = None     # yaw da orientação da IMU (rad)
+        self._imu_yaw_gyr = 0.0      # integral do giroscópio z (rad)
+        self._imu_gz      = 0.0
+        self._fus         = None     # (x, y, yaw) fundidos
+        self._fus_raw     = None     # (x, y, yaw) da odometria no passo anterior
+        self._fus_imu     = None     # leitura da IMU no passo anterior
+        if self._yaw_src not in ('odom', 'imu'):
+            rospy.logwarn('[state_estimator] base_yaw_source=%s desconhecido — usando odom',
+                          self._yaw_src)
+            self._yaw_src = 'odom'
         self._q_arm      = _HOME_Q.copy()   # evita singularidade q=0 no primeiro ciclo
         self._q_arm_prev = _HOME_Q.copy()
         self._dq_arm     = np.zeros(5)
@@ -197,6 +227,8 @@ class StateEstimator:
         self._pub_joints = rospy.Publisher('/b166er/estimated_joint_states',
                                            JointState, queue_size=5)
 
+        if self._yaw_src == 'imu':
+            rospy.Subscriber(self._imu_topic, Imu, self._cb_imu, queue_size=20)
         rospy.Subscriber(self._pioneer_topic, Odometry, self._cb_pioneer)
         rospy.Subscriber(self._t265_topic,    Odometry, self._cb_t265)
         if self._use_joint_states_seed:
@@ -227,8 +259,81 @@ class StateEstimator:
         rospy.loginfo('[state_estimator] pronto')
         rospy.loginfo('  pioneer: %s', self._pioneer_topic)
         rospy.loginfo('  t265:    %s', self._t265_topic)
+        rospy.loginfo('  rumo da base: %s%s', self._yaw_src,
+                      (' (%s, %s)' % (self._imu_topic, self._imu_mode))
+                      if self._yaw_src == 'imu' else '')
+
+    def _cb_imu(self, msg):
+        t = msg.header.stamp.to_sec()
+        gz = msg.angular_velocity.z
+        if self._imu_t is not None and 0.0 < t - self._imu_t < 0.5:
+            # trapézio entre a amostra anterior e esta
+            self._imu_yaw_gyr += 0.5 * (gz + self._imu_gz) * (t - self._imu_t)
+        self._imu_t, self._imu_gz = t, gz
+        o = msg.orientation
+        self._imu_yaw_ori = math.atan2(2.0 * (o.w * o.z + o.x * o.y),
+                                       1.0 - 2.0 * (o.y * o.y + o.z * o.z))
+
+    def _imu_yaw(self):
+        """Yaw da IMU no modo escolhido, ou None se a IMU está velha."""
+        if self._imu_t is None or \
+                rospy.get_time() - self._imu_t > self._imu_timeout:
+            return None
+        return self._imu_yaw_gyr if self._imu_mode == 'gyro' else self._imu_yaw_ori
+
+    @staticmethod
+    def _wrap(a):
+        return math.atan2(math.sin(a), math.cos(a))
+
+    def _fundir(self, msg):
+        """Odometria do Pioneer → mesma mensagem com o rumo da IMU."""
+        p, o = msg.pose.pose.position, msg.pose.pose.orientation
+        yo = math.atan2(2.0 * (o.w * o.z + o.x * o.y), 1.0 - 2.0 * (o.y * o.y + o.z * o.z))
+        raw = (p.x, p.y, yo)
+        yi = self._imu_yaw()
+        if self._fus is None:
+            # Primeiro passo: a pose fundida nasce igual à da odometria.
+            self._fus, self._fus_raw, self._fus_imu = raw, raw, yi
+        else:
+            px, py, pyo = self._fus_raw
+            ds = (raw[0] - px) * math.cos(pyo) + (raw[1] - py) * math.sin(pyo)
+            x, y, yaw = self._fus
+            if yi is not None and self._fus_imu is not None:
+                dyaw = self._wrap(yi - self._fus_imu)
+            else:
+                # IMU ausente ou velha: segue o incremento da odometria
+                # (errado nos giros, mas melhor que congelar o rumo).
+                dyaw = self._wrap(yo - pyo)
+                rospy.logwarn_throttle(5.0, '[state_estimator] IMU sem dados há '
+                                       'mais de %.1f s — rumo pela odometria',
+                                       self._imu_timeout)
+            novo = yaw + dyaw
+            meio = yaw + 0.5 * dyaw
+            self._fus = (x + ds * math.cos(meio), y + ds * math.sin(meio), self._wrap(novo))
+            self._fus_raw = raw
+            if yi is not None:
+                self._fus_imu = yi
+        out = Odometry()
+        out.header = msg.header
+        out.child_frame_id = msg.child_frame_id
+        out.pose.pose.position.x, out.pose.pose.position.y = self._fus[0], self._fus[1]
+        out.pose.pose.position.z = p.z
+        # Troca só o yaw: roll/pitch da odometria ficam (no Gazebo o
+        # /pioneer/pose traz a inclinação real, e a IK do braço usa a pose
+        # completa da base).
+        r, pt, _ = euler_from_quaternion([o.x, o.y, o.z, o.w])
+        q = quaternion_from_euler(r, pt, self._fus[2])
+        (out.pose.pose.orientation.x, out.pose.pose.orientation.y,
+         out.pose.pose.orientation.z, out.pose.pose.orientation.w) = q
+        out.pose.covariance = msg.pose.covariance
+        out.twist = msg.twist
+        if yi is not None:
+            out.twist.twist.angular.z = self._imu_gz
+        return out
 
     def _cb_pioneer(self, msg):
+        if self._yaw_src == 'imu':
+            msg = self._fundir(msg)
         self._base_odom = msg
         with self._base_lock:
             self._base_buf.append((msg.header.stamp.to_sec(), msg))
