@@ -15,6 +15,9 @@ Grava a 20 Hz, num CSV, o que decide se a chave emperrada tomba o robô:
   vx_real      velocidade real da base no frame do robô (m/s), pelo Gazebo
   j4_esf       esforço do J4 no /joint_states (N·m), o punho que cede
   wz_cmd       /cmd_vel angular.z (rad/s)
+  yaw_gz       rumo real da base pelo Gazebo (rad)
+  yaw_est      rumo da base no /b166er/robot_state (o que a missão usa) (rad)
+  pos_err      distância entre a posição da base no robot_state e a real (m)
 
 tilt = sqrt(roll^2 + pitch^2), a mesma conta do tilt_monitor.
 
@@ -33,6 +36,8 @@ from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Bool, Float64, String
 from tf.transformations import euler_from_quaternion
 
+from b166er_whole_body_control.msg import RobotState
+
 ROBO = 'b166er'
 
 
@@ -47,7 +52,9 @@ class Sonda:
                       tilt_mon=float('nan'), warn=0, crit=0,
                       lamina=float('nan'), lingueta=float('nan'),
                       vx_cmd=0.0, vx_real=float('nan'), j4_esf=float('nan'),
-                      wz_cmd=0.0)
+                      wz_cmd=0.0, yaw_gz=float('nan'), yaw_est=float('nan'),
+                      pos_err=float('nan'))
+        self.xy_gz = None
         self.f = open(caminho, 'w', newline='')
         self.w = csv.writer(self.f)
         self.w.writerow(['t'] + list(self.v.keys()))
@@ -59,6 +66,7 @@ class Sonda:
         rospy.Subscriber('/b166er/mission_status', String, self.cb_status)
         rospy.Subscriber('/cmd_vel', Twist, self.cb_cmd)
         rospy.Subscriber('/joint_states', JointState, self.cb_js, queue_size=1)
+        rospy.Subscriber('/b166er/robot_state', RobotState, self.cb_est, queue_size=1)
         rospy.wait_for_service('/gazebo/get_joint_properties', timeout=30)
         self.junta = rospy.ServiceProxy('/gazebo/get_joint_properties', GetJointProperties)
         self.n = 0
@@ -70,6 +78,8 @@ class Sonda:
         q = m.pose[i].orientation
         self.v['tilt_gz'] = tilt_de(q)
         _, _, yaw = euler_from_quaternion([q.x, q.y, q.z, q.w])
+        self.v['yaw_gz'] = yaw
+        self.xy_gz = (m.pose[i].position.x, m.pose[i].position.y)
         t = m.twist[i].linear
         self.v['vx_real'] = t.x * math.cos(yaw) + t.y * math.sin(yaw)
 
@@ -87,6 +97,13 @@ class Sonda:
     def cb_cmd(self, m):
         self.v['vx_cmd'] = m.linear.x
         self.v['wz_cmd'] = m.angular.z
+
+    def cb_est(self, m):
+        o = m.base_odom.pose.pose.orientation
+        self.v['yaw_est'] = euler_from_quaternion([o.x, o.y, o.z, o.w])[2]
+        if self.xy_gz is not None:
+            q = m.base_odom.pose.pose.position
+            self.v['pos_err'] = math.hypot(q.x - self.xy_gz[0], q.y - self.xy_gz[1])
 
     def cb_js(self, m):
         if 'J4' in m.name and m.effort:

@@ -10,7 +10,7 @@
 # re-spawnada com os argumentos de chave_seccionadora_lf.urdf.xacro.
 # Cada execução grava a missão (run.log) e a sonda (sonda.csv).
 #
-# Uso: bateria_tombamento.sh dir_de_saida [n_repeticoes] [montagens] [condicoes]
+# Uso: [EXTRA_STACK_ARGS="base_yaw_source:=imu"] bateria_tombamento.sh dir_de_saida [n_repeticoes] [montagens] [condicoes]
 #   montagens: "l1 chassi" (padrão)   condicoes: "nominal dura muito_dura travada lingueta"
 
 set -uo pipefail
@@ -51,8 +51,12 @@ respawn_chave() {
     sleep 3
     # Com tempo limite: em 2026-12-02 o gzserver morreu depois do spawn e
     # este echo esperou uma hora por uma mensagem que nunca viria.
-    timeout 15 rosservice call /gazebo/get_world_properties 2>/dev/null \
-        | grep -q chave_seccionadora_fixture
+    for _ in 1 2 3; do
+        timeout 30 rosservice call /gazebo/get_world_properties 2>/dev/null \
+            | grep -q chave_seccionadora_fixture && return 0
+        sleep 5
+    done
+    return 1
 }
 
 # Gazebo vivo? (segfault do gzserver não derruba o roslaunch do stack)
@@ -62,7 +66,8 @@ gazebo_vivo() {
 
 sobe_stack() {
     "$SCR/sim_stack.sh" restart mode:=gazebo gui:=true rviz:=true \
-        braco:=malha_aberta garra_dx:=0.0 imu_mount:="$1" >> "$OUT/stack_$1.log" 2>&1
+        braco:=malha_aberta garra_dx:=0.0 imu_mount:="$1" ${EXTRA_STACK_ARGS:-} \
+        >> "$OUT/stack_$1.log" 2>&1
     "$SCR/sim_stack.sh" preflight >> "$OUT/stack_$1.log" 2>&1
 }
 
