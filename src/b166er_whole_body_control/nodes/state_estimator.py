@@ -91,12 +91,14 @@ class StateEstimator:
         # SÓ COM A IMU NO CHASSI (imu_mount:=chassi): no L1 o yaw da IMU é
         # rumo da base + q1 + π, e o J1 não tem encoder. Por isso o padrão
         # continua "odom" até a IMU ser movida no robô.
-        # imu_yaw_mode: "gyro" integra o giroscópio z (não depende da bússola,
-        # que perto dos motores das rodas pode se perder); "orientation" usa
-        # a orientação da IMU (bússola + giro do próprio AHRS).
+        # imu_yaw_mode: "orientation" (padrão) usa a orientação da IMU (no
+        # AHRS real, bússola + giro fundidos no próprio sensor); "gyro" integra
+        # o giroscópio z descontando o viés estimado com a base parada. Na
+        # simulação o giro derivou 0,08–0,2 °/s e não via os teleportes do
+        # reset, e as missões abortaram; a orientação acompanhou o rumo real.
         self._yaw_src     = rospy.get_param('~base_yaw_source', 'odom')
         self._imu_topic   = rospy.get_param('~imu_topic', '/imu/data')
-        self._imu_mode    = rospy.get_param('~imu_yaw_mode', 'gyro')
+        self._imu_mode    = rospy.get_param('~imu_yaw_mode', 'orientation')
         self._imu_timeout = float(rospy.get_param('~imu_timeout', 0.5))   # s
         self._imu_t       = None     # stamp da última IMU
         self._imu_yaw_ori = None     # yaw da orientação da IMU (rad)
@@ -105,6 +107,27 @@ class StateEstimator:
         self._fus         = None     # (x, y, yaw) fundidos
         self._fus_raw     = None     # (x, y, yaw) da odometria no passo anterior
         self._fus_imu     = None     # leitura da IMU no passo anterior
+        self._reancora_t  = -1.0     # stamp da IMU no último reancoramento
+        # VIÉS DO GIROSCÓPIO (2026-12-02). Integrar o giro z sem tratar o
+        # viés derivou ~0,08 °/s no Gazebo (6,8° em 80 s parado; >20° numa
+        # missão) e abortou 5/5 missões; todo giroscópio real também tem
+        # viés. Com a base PARADA pela odometria (posição e rumo iguais entre
+        # duas mensagens) o giro z é só viés + ruído: média exponencial com
+        # constante ~imu_bias_tau_s, descontada antes de integrar.
+        self._bias_tau    = float(rospy.get_param('~imu_bias_tau_s', 10.0))
+        self._gz_bias     = 0.0
+        self._base_parada = False
+        # "Parada" por JANELA DE TEMPO, não entre duas mensagens: no Gazebo a
+        # odometria sai em alta frequência e o passo entre mensagens é quase
+        # zero mesmo girando devagar — o giro de verdade virava viés (bateria
+        # rumo_imu_v2 run1: viés 0,44 → 0,72 °/s, verdade 0,08).
+        self._parada_janela = float(rospy.get_param('~parada_janela_s', 0.5))
+        self._odom_hist     = deque(maxlen=2000)   # (t, x, y, yaw) da odometria
+        # Salto da odometria > ~fus_salto_m ou ~fus_salto_deg entre duas
+        # mensagens (no Gazebo: o reset TELEPORTA o robô; o giroscópio não
+        # vê o giro) → reancora a pose fundida na odometria.
+        self._fus_salto_m   = float(rospy.get_param('~fus_salto_m', 0.3))
+        self._fus_salto_rad = math.radians(float(rospy.get_param('~fus_salto_deg', 30.0)))
         if self._yaw_src not in ('odom', 'imu'):
             rospy.logwarn('[state_estimator] base_yaw_source=%s desconhecido — usando odom',
                           self._yaw_src)
@@ -265,10 +288,20 @@ class StateEstimator:
 
     def _cb_imu(self, msg):
         t = msg.header.stamp.to_sec()
-        gz = msg.angular_velocity.z
+        gz_cru = msg.angular_velocity.z
         if self._imu_t is not None and 0.0 < t - self._imu_t < 0.5:
+            dt = t - self._imu_t
+            # Base parada: o giro é viés. A porta de 0,02 rad/s (~1 °/s)
+            # evita que um giro de verdade com as rodas paradas (chassi
+            # arrastado pelo braço) entre como viés.
+            if self._base_parada and abs(gz_cru - self._gz_bias) < 0.02:
+                a = min(1.0, dt / self._bias_tau)
+                self._gz_bias += a * (gz_cru - self._gz_bias)
+            gz = gz_cru - self._gz_bias
             # trapézio entre a amostra anterior e esta
-            self._imu_yaw_gyr += 0.5 * (gz + self._imu_gz) * (t - self._imu_t)
+            self._imu_yaw_gyr += 0.5 * (gz + self._imu_gz) * dt
+        else:
+            gz = gz_cru - self._gz_bias
         self._imu_t, self._imu_gz = t, gz
         o = msg.orientation
         self._imu_yaw_ori = math.atan2(2.0 * (o.w * o.z + o.x * o.y),
@@ -285,6 +318,22 @@ class StateEstimator:
     def _wrap(a):
         return math.atan2(math.sin(a), math.cos(a))
 
+    def _parada_na_janela(self, t, raw):
+        """Base parada se, em toda a última ~parada_janela_s, a odometria
+        não andou mais que 1 mm nem girou mais que 0,1° em relação a agora."""
+        self._odom_hist.append((t, raw[0], raw[1], raw[2]))
+        while self._odom_hist and t - self._odom_hist[0][0] > 2.0 * self._parada_janela:
+            self._odom_hist.popleft()
+        if not self._odom_hist or t - self._odom_hist[0][0] < self._parada_janela:
+            return False                      # janela ainda não cheia
+        for (ti, xi, yi, wi) in self._odom_hist:
+            if t - ti > self._parada_janela:
+                continue
+            if math.hypot(raw[0] - xi, raw[1] - yi) > 1e-3 or \
+                    abs(self._wrap(raw[2] - wi)) > math.radians(0.1):
+                return False
+        return True
+
     def _fundir(self, msg):
         """Odometria do Pioneer → mesma mensagem com o rumo da IMU."""
         p, o = msg.pose.pose.position, msg.pose.pose.orientation
@@ -294,12 +343,33 @@ class StateEstimator:
         if self._fus is None:
             # Primeiro passo: a pose fundida nasce igual à da odometria.
             self._fus, self._fus_raw, self._fus_imu = raw, raw, yi
+        elif math.hypot(raw[0] - self._fus_raw[0], raw[1] - self._fus_raw[1]) > self._fus_salto_m \
+                or abs(self._wrap(raw[2] - self._fus_raw[2])) > self._fus_salto_rad:
+            rospy.logwarn('[state_estimator] odometria saltou — pose fundida reancorada nela')
+            # A referência da IMU é tomada da PRÓXIMA leitura, posterior ao
+            # salto: a última ainda é de antes, e na seguinte a orientação já
+            # traz o giro do teleporte — somado de novo, virava um erro fixo
+            # do tamanho do giro (rumo_imu_v4 run1: −24° a missão inteira).
+            self._fus, self._fus_raw, self._fus_imu = raw, raw, None
+            self._reancora_t = self._imu_t if self._imu_t is not None else 0.0
+            self._base_parada = False
         else:
             px, py, pyo = self._fus_raw
-            ds = (raw[0] - px) * math.cos(pyo) + (raw[1] - py) * math.sin(pyo)
+            self._base_parada = self._parada_na_janela(msg.header.stamp.to_sec(), raw)
+            # Passo da odometria no referencial DELA (frente, lado): no robô
+            # real o lado é zero (rosaria); no Gazebo a odometria é a pose
+            # verdadeira e o robô escorrega de lado — descartar isso derivava
+            # a posição. O passo inteiro é aplicado no rumo da fusão.
+            dx, dy = raw[0] - px, raw[1] - py
+            df = dx * math.cos(pyo) + dy * math.sin(pyo)
+            dl = -dx * math.sin(pyo) + dy * math.cos(pyo)
             x, y, yaw = self._fus
             if yi is not None and self._fus_imu is not None:
                 dyaw = self._wrap(yi - self._fus_imu)
+            elif yi is not None and self._imu_t is not None and self._imu_t > self._reancora_t:
+                # Primeira leitura da IMU depois de um reancoramento: vira a
+                # referência; neste passo o rumo fica onde foi reancorado.
+                dyaw = 0.0
             else:
                 # IMU ausente ou velha: segue o incremento da odometria
                 # (errado nos giros, mas melhor que congelar o rumo).
@@ -307,11 +377,15 @@ class StateEstimator:
                 rospy.logwarn_throttle(5.0, '[state_estimator] IMU sem dados há '
                                        'mais de %.1f s — rumo pela odometria',
                                        self._imu_timeout)
+            rospy.loginfo_throttle(30.0, '[state_estimator] viés do giro z: %+.4f °/s '
+                                   '(base %s)', math.degrees(self._gz_bias),
+                                   'parada' if self._base_parada else 'andando')
             novo = yaw + dyaw
             meio = yaw + 0.5 * dyaw
-            self._fus = (x + ds * math.cos(meio), y + ds * math.sin(meio), self._wrap(novo))
+            self._fus = (x + df * math.cos(meio) - dl * math.sin(meio),
+                         y + df * math.sin(meio) + dl * math.cos(meio), self._wrap(novo))
             self._fus_raw = raw
-            if yi is not None:
+            if yi is not None and self._imu_t is not None and self._imu_t > self._reancora_t:
                 self._fus_imu = yi
         out = Odometry()
         out.header = msg.header

@@ -109,9 +109,13 @@
        doc="odom | imu — de onde o state_estimator tira o rumo da base. A
             odometria do Pioneer superestima o giro no lugar ~9× (bancada,
             01 Dez 2026); imu só vale com imu_mount:=chassi."/>
-  <arg name="imu_yaw_mode" default="gyro"
-       doc="gyro | orientation — com base_yaw_source:=imu, integra o giroscópio
-            ou usa a orientação (bússola) da IMU."/>
+  <arg name="imu_yaw_mode" default="orientation"
+       doc="orientation | gyro — com base_yaw_source:=imu, usa a orientação da
+            IMU (padrão) ou integra o giroscópio descontando o viés. O giro
+            simulado derivou 0,08–0,2 °/s e não vê os teleportes do reset
+            (RELATORIO62); a orientação acompanhou o rumo real na simulação
+            e na bancada (giro de 50°, 01 Dez). Conferir a bússola com a IMU
+            no chassi, perto dos motores, antes de confiar no real."/>
   <param name="robot_description"
          command="$(find xacro)/xacro
                   $(find b166er_robot)/urdf/b166er.urdf.xacro
