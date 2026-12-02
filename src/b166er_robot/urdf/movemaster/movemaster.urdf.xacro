@@ -20,6 +20,12 @@
        arg garra_dx, e chave_mission.py confere no robot_description. -->
   <xacro:arg name="garra_dx" default="0.03"/>
   <xacro:property name="garra_dx" value="$(arg garra_dx)"/>
+  <!-- ONDE A AHRS-8 ESTÁ PRESA (2026-12-01): "l1" = face traseira de L1,
+       como no robô hoje; "chassi" = sobre o top_plate do Pioneer, para onde
+       o Marco decidiu movê-la. No L1 o yaw da IMU é rumo da base + q1 + π,
+       e sem encoder no J1 não dá para separar os dois; no chassi ela mede
+       o rumo da base direto. Roll/pitch são os mesmos nos dois lugares. -->
+  <xacro:arg name="imu_mount" default="l1"/>
 
   <xacro:macro name="movemaster_rv_m2" params="parent xyz:='0 0 0' rpy:='0 0 0'">
 
@@ -84,11 +90,23 @@
     <!-- Sparton AHRS-8 — face traseira de L1 (bunda do manipulador, eixo 2),
          confirmado por foto do robô real. Offset: 5 cm atrás do eixo J1,
          10 cm abaixo; orientado 180° em yaw (face para trás do braço). -->
-    <joint name="imu_mount_joint" type="fixed">
-      <origin xyz="-0.05 0 0.02" rpy="0 0 ${PI}"/>
-      <parent link="L1"/>
-      <child link="ahrs8_link"/>
-    </joint>
+    <xacro:if value="${'$(arg imu_mount)' == 'l1'}">
+      <joint name="imu_mount_joint" type="fixed">
+        <origin xyz="-0.05 0 0.02" rpy="0 0 ${PI}"/>
+        <parent link="L1"/>
+        <child link="ahrs8_link"/>
+      </joint>
+    </xacro:if>
+    <!-- No chassi: sobre o top_plate, atrás da base do braço, com x para a
+         frente do robô. POSIÇÃO PROVISÓRIA até o Marco fixar a IMU e medir;
+         para tombamento e rumo só importa que seja rígida e com z para cima. -->
+    <xacro:if value="${'$(arg imu_mount)' == 'chassi'}">
+      <joint name="imu_mount_joint" type="fixed">
+        <origin xyz="-0.15 0 0.02" rpy="0 0 0"/>
+        <parent link="top_plate"/>
+        <child link="ahrs8_link"/>
+      </joint>
+    </xacro:if>
 
     <!-- Sensor IMU no Gazebo (2026-08-13). Estava faltando: a AHRS-8
          existia no URDF como geometria, mas sem sensor — nada publicava
