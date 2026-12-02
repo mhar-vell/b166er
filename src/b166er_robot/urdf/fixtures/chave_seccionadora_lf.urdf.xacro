@@ -35,8 +35,8 @@
        pode estar dura ou travada, e aí quem continua empurrando é o robô.
        chave_atrito = atrito da lâmina em N·m (1,5 nominal, ver o comentário
        do blade_joint); chave_travada = a lâmina não gira mesmo com a
-       lingueta solta; lingueta_travada = o olhal não desce (destrava
-       impossível). Padrões = chave nominal, igual a antes. -->
+       lingueta solta (junta fixa); lingueta_travada = o olhal não desce
+       (junta fixa; destrava impossível). Padrões = chave nominal, igual a antes. -->
   <xacro:arg name="chave_atrito" default="1.5"/>
   <xacro:arg name="chave_travada" default="false"/>
   <xacro:arg name="lingueta_travada" default="false"/>
@@ -265,12 +265,27 @@
          notou. Agora é revoluta em torno de X, o que faz a lâmina
          girar no plano Y-Z, para fora da parede. Curso 0 → 30°
          (fechada → aberta), o mesmo confirmado pelo Marco. -->
+    <!-- TRAVADA = JUNTA FIXA (2026-12-02). Curso zero (lower = upper)
+         derrubou o gzserver com segfault, e atrito alto ou não segurou ou
+         derrubou de novo. Fixa com preserveFixedJoint mantém os nomes dos
+         elos (contatos e reset continuam achando a lâmina). -->
+    <xacro:if value="${'$(arg chave_travada)'.lower() == 'true'}">
+      <joint name="${prefix}blade_joint" type="fixed">
+        <parent link="${prefix}bracket"/>
+        <child link="${prefix}blade"/>
+        <origin xyz="0 ${wall_standoff} 0" rpy="0 0 0"/>
+      </joint>
+      <gazebo reference="${prefix}blade_joint">
+        <preserveFixedJoint>true</preserveFixedJoint>
+      </gazebo>
+    </xacro:if>
+    <xacro:unless value="${'$(arg chave_travada)'.lower() == 'true'}">
     <joint name="${prefix}blade_joint" type="revolute">
       <parent link="${prefix}bracket"/>
       <child link="${prefix}blade"/>
       <origin xyz="0 ${wall_standoff} 0" rpy="0 0 0"/>
       <axis xyz="-1 0 0"/>
-      <limit lower="0.0" upper="${0.0 if '$(arg chave_travada)'.lower() == 'true' else 0.60}" effort="40" velocity="1.0"/>
+      <limit lower="0.0" upper="0.60" effort="40" velocity="1.0"/>
       <!-- ATRITO: PARÂMETRO A CALIBRAR CONTRA A CHAVE REAL.
            Com a abertura por contato este número deixa de ser
            cosmético e passa a decidir se a tarefa é possível.
@@ -292,6 +307,7 @@
            que o gatilho soltou. -->
       <dynamics damping="0.5" friction="$(arg chave_atrito)"/>
     </joint>
+    </xacro:unless>
 
     <!-- ═══ LINGUETA TIPO GATILHO (2026-09-03) ═══
 
@@ -378,12 +394,24 @@
       </inertial>
     </link>
 
+    <!-- Lingueta travada = junta fixa, pelo mesmo motivo da lâmina. -->
+    <xacro:if value="${'$(arg lingueta_travada)'.lower() == 'true'}">
+      <joint name="${prefix}lingueta_joint" type="fixed">
+        <parent link="${prefix}blade"/>
+        <child link="${prefix}lingueta"/>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </joint>
+      <gazebo reference="${prefix}lingueta_joint">
+        <preserveFixedJoint>true</preserveFixedJoint>
+      </gazebo>
+    </xacro:if>
+    <xacro:unless value="${'$(arg lingueta_travada)'.lower() == 'true'}">
     <joint name="${prefix}lingueta_joint" type="prismatic">
       <parent link="${prefix}blade"/>
       <child link="${prefix}lingueta"/>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <axis xyz="0 0 -1"/>   <!-- positivo = olhal DESCE -->
-      <limit lower="0.0" upper="${0.0 if '$(arg lingueta_travada)'.lower() == 'true' else lingueta_curso}" effort="50" velocity="0.5"/>
+      <limit lower="0.0" upper="${lingueta_curso}" effort="50" velocity="0.5"/>
       <dynamics damping="5.0" friction="0.2"/>
     </joint>
     <gazebo reference="${prefix}lingueta_joint">
@@ -391,6 +419,7 @@
       <springStiffness>${lingueta_k}</springStiffness>
       <springReference>-0.010</springReference>
     </gazebo>
+    </xacro:unless>
 
     <!-- ═══ LAÇO: os batentes fixos que prendem a aba ═══
          Presos à placa, na altura do olhal em repouso. Dois blocos, um
