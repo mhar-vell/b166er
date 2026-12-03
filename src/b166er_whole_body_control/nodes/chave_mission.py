@@ -922,6 +922,15 @@ class MissionContext(object):
         # seguia tentando, alheia — a IMU existia e não era usada.
         self.tilt_critical = False
         rospy.Subscriber('/b166er/tilt_critical', Bool, self._cb_tilt)
+        # REAGIR NO ALERTA (2026-12-02, RELATORIO62, decisão do Marco): com a
+        # chave emperrada o robô passava do alerta ao crítico ainda na
+        # manipulação, com o braço forçando a chave, e virou em 10 de 19
+        # execuções. As fases param já no alerta (tilt_alarme).
+        self.tilt_warning = False
+        rospy.Subscriber('/b166er/tilt_warning', Bool, self._cb_tilt_warn)
+        # ABORT com o robô inclinado: espera nivelar até este tempo antes de
+        # qualquer manobra; se não nivelar, encerra parado.
+        self.abort_nivelar_s = rospy.get_param('~abort_nivelar_s', 30.0)
         rospy.Subscriber('/b166er/base_cap', Float64MultiArray, self._cb_base_cap)
         # Distância livre medida pelo Hokuyo — usada na navegação para
         # parar antes de encostar, sem depender da estimativa da tag.
@@ -952,6 +961,17 @@ class MissionContext(object):
             rospy.logerr('[mission] IMU reportou inclinação crítica — '
                          'abortando a missão')
         self.tilt_critical = msg.data
+
+    def _cb_tilt_warn(self, msg):
+        if msg.data and not self.tilt_warning:
+            rospy.logerr('[mission] IMU reportou inclinação de alerta — '
+                         'parando de forçar e abortando a missão')
+        self.tilt_warning = msg.data
+
+    @property
+    def tilt_alarme(self):
+        """Alerta OU crítico: qualquer um para as fases e a base."""
+        return self.tilt_warning or self.tilt_critical
 
     def _cb_tag_pixel(self, msg):
         self.tag_pixel   = msg
@@ -2515,6 +2535,31 @@ class AbortSafe(smach.State):
         ctx.unlock_base()
         ctx.stop_base()
 
+        # ROBÔ INCLINADO: NADA DE MANOBRA (2026-12-02, RELATORIO62). A saída
+        # do anel empurrava a chave emperrada e o retorno girava a base com
+        # o robô a 25°; foi aí que ele virou. Com alerta ou crítico ativo: base
+        # parada, nenhum comando ao braço, e espera nivelar (o tilt_monitor
+        # limpa os dois com o robô de volta abaixo do limiar). Nivelou →
+        # segue o ABORT normal. Não nivelou → encerra parado, para o operador.
+        if ctx.tilt_alarme:
+            ctx.status(estado='ABORT_INCLINADO')
+            rospy.logerr('[mission] ABORT com o robô inclinado — sem manobras, '
+                         'esperando nivelar (até %.0f s)', ctx.abort_nivelar_s)
+            t0 = rospy.Time.now()
+            rate = rospy.Rate(10)
+            while ctx.tilt_alarme and not rospy.is_shutdown() and \
+                    (rospy.Time.now() - t0).to_sec() < ctx.abort_nivelar_s:
+                ctx.stop_base()
+                rate.sleep()
+            if ctx.tilt_alarme:
+                rospy.logerr('[mission] ABORT: robô continua inclinado depois de '
+                             '%.0f s — encerrando PARADO, sem manobras; '
+                             'intervenção do operador', ctx.abort_nivelar_s)
+                ctx.stop_base()
+                return 'aborted'
+            rospy.logwarn('[mission] ABORT: robô nivelado em %.1f s — seguindo',
+                          (rospy.Time.now() - t0).to_sec())
+
         # SAI DO ANEL ANTES DE RECOLHER. Sem isto o braço vai direto para
         # a postura recolhida e, se o degrau estiver no olhal, arrasta a
         # chave no caminho — foi o que o Marco viu.
@@ -3202,6 +3247,12 @@ def _navigate_to(ctx, goal, timeout, tag):
 
     t_gimbal = rospy.Time.now()
     while not rospy.is_shutdown():
+        # Nunca dirigir a base com o robô inclinado: no RELATORIO62 o giro
+        # do retorno no ABORT (wz ±0,40) virou o robô inclinado a 25°.
+        if ctx.tilt_alarme:
+            ctx.stop_base()
+            rospy.logerr('[mission] %s: base parada por inclinação (alerta/crítico)', tag)
+            return False
         if (rospy.Time.now() - t0).to_sec() > timeout:
             ctx.stop_base()
             rospy.logerr('[mission] %s: timeout de %.0fs em %s', tag, timeout, phase)
@@ -3384,9 +3435,9 @@ def _creep_base(ctx, distancia, tag):
     rate = rospy.Rate(ctx.rate_hz)
     t0 = rospy.Time.now()
     while not rospy.is_shutdown():
-        if ctx.tilt_critical:
+        if ctx.tilt_alarme:
             ctx.stop_base()
-            rospy.logerr('[mission] %s: abortado por inclinação crítica', tag)
+            rospy.logerr('[mission] %s: abortado por inclinação (alerta/crítico)', tag)
             return False
         if (rospy.Time.now() - t0).to_sec() > ctx.creep_timeout:
             ctx.stop_base()
@@ -3546,7 +3597,7 @@ def _reach_by_wholebody(ctx, p_goal, phase):
         hist_alt = []
         ctx.falha_fase = None
         while not rospy.is_shutdown():
-            if ctx.tilt_critical:
+            if ctx.tilt_alarme:
                 rospy.logerr('[mission] fase "%s": abortada por inclinação '
                              'crítica', phase)
                 return False
@@ -4074,9 +4125,9 @@ def _reach_by_iterative_ik(ctx, p_goal, phase, max_iters=None):
     prev_dq1 = None
     n_max_iters = int(max_iters) if max_iters else ctx.ik_max_iters
     while it_desde_recuo < n_max_iters:
-        if ctx.tilt_critical:
+        if ctx.tilt_alarme:
             ctx.ancora_solta()
-            rospy.logerr('[mission] fase "%s": abortada por inclinação crítica',
+            rospy.logerr('[mission] fase "%s": abortada por inclinação (alerta/crítico)',
                          phase)
             return False
 
@@ -4287,8 +4338,8 @@ def _wait_ee_convergence(ctx, T_target, phase):
     rate = rospy.Rate(10)
     t0 = rospy.Time.now()
     while not rospy.is_shutdown():
-        if ctx.tilt_critical:
-            rospy.logerr('[mission] fase "%s": abortada por inclinação crítica',
+        if ctx.tilt_alarme:
+            rospy.logerr('[mission] fase "%s": abortada por inclinação (alerta/crítico)',
                          phase)
             return False
         st = ctx.robot_state
