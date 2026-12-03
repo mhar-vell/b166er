@@ -128,6 +128,7 @@ class StateEstimator:
         # vê o giro) → reancora a pose fundida na odometria.
         self._fus_salto_m   = float(rospy.get_param('~fus_salto_m', 0.3))
         self._fus_salto_rad = math.radians(float(rospy.get_param('~fus_salto_deg', 30.0)))
+        self._fus_reancora_s = float(rospy.get_param('~fus_reancora_s', 0.3))
         if self._yaw_src not in ('odom', 'imu'):
             rospy.logwarn('[state_estimator] base_yaw_source=%s desconhecido — usando odom',
                           self._yaw_src)
@@ -351,7 +352,12 @@ class StateEstimator:
             # traz o giro do teleporte — somado de novo, virava um erro fixo
             # do tamanho do giro (rumo_imu_v4 run1: −24° a missão inteira).
             self._fus, self._fus_raw, self._fus_imu = raw, raw, None
-            self._reancora_t = self._imu_t if self._imu_t is not None else 0.0
+            # ... e só uma leitura ~fus_reancora_s DEPOIS do salto: com a
+            # física pausada no reset, a primeira leitura posterior ainda
+            # trazia a orientação de antes do teleporte (reacao_v1: −25°
+            # fixos, 5/5 abortadas). Até lá o rumo segue a odometria.
+            self._reancora_t = max(self._imu_t or 0.0,
+                                   msg.header.stamp.to_sec() + self._fus_reancora_s)
             self._base_parada = False
         else:
             px, py, pyo = self._fus_raw
@@ -367,9 +373,12 @@ class StateEstimator:
             if yi is not None and self._fus_imu is not None:
                 dyaw = self._wrap(yi - self._fus_imu)
             elif yi is not None and self._imu_t is not None and self._imu_t > self._reancora_t:
-                # Primeira leitura da IMU depois de um reancoramento: vira a
-                # referência; neste passo o rumo fica onde foi reancorado.
+                # Primeira leitura válida da IMU depois de um reancoramento:
+                # vira a referência; neste passo o rumo não muda.
                 dyaw = 0.0
+            elif self._fus_imu is None and self._reancora_t > 0.0:
+                # Esperando a leitura válida depois do salto: segue a odometria.
+                dyaw = self._wrap(yo - pyo)
             else:
                 # IMU ausente ou velha: segue o incremento da odometria
                 # (errado nos giros, mas melhor que congelar o rumo).
