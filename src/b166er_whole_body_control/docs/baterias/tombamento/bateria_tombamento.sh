@@ -51,10 +51,16 @@ respawn_chave() {
     sleep 3
     # Com tempo limite: em 2026-12-02 o gzserver morreu depois do spawn e
     # este echo esperou uma hora por uma mensagem que nunca viria.
-    for _ in 1 2 3; do
-        timeout 30 rosservice call /gazebo/get_world_properties 2>/dev/null \
-            | grep -q chave_seccionadora_fixture && return 0
-        sleep 5
+    for tentativa in 1 2; do
+        for _ in 1 2 3; do
+            timeout 30 rosservice call /gazebo/get_world_properties 2>/dev/null \
+                | grep -q chave_seccionadora_fixture && return 0
+            sleep 5
+        done
+        # Logo depois de o stack subir, a chave já spawnou com sucesso e
+        # mesmo assim sumiu do mundo (2× com gui:=true): spawna de novo.
+        [ "$tentativa" = 1 ] && timeout 60 roslaunch b166er_robot spawn_chave_fixture.launch \
+            $(args_chave "$1") >> "$OUT/spawn_$1.log" 2>&1 && sleep 3
     done
     return 1
 }
