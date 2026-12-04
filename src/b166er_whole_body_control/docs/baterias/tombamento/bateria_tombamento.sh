@@ -93,6 +93,14 @@ for m in $MONTAGENS; do
             continue
         fi
         for i in $(seq 1 "$N"); do
+            # STACK NOVO A CADA ~RUNS_POR_STACK execuções (2026-12-04): a
+            # bateria fusao_cf2 deu 5 OK e depois 5 abortadas seguidas, todas
+            # depois de ~2500 s de simulação no mesmo stack (RELATORIO64);
+            # nenhuma bateria anterior tinha passado de 5 por stack.
+            if [ "$i" -gt 1 ] && [ $(( (i - 1) % ${RUNS_POR_STACK:-5} )) -eq 0 ]; then
+                echo "$m/$c: reiniciando o stack depois de $((i - 1)) execuções $(date +%T)" | tee -a "$PROG"
+                sobe_stack "$m" && respawn_chave "$c" || { echo "$m/$c: stack não subiu — interrompida" | tee -a "$PROG"; exit 1; }
+            fi
             D="$OUT/$m/$c/run$i"; mkdir -p "$D"
             echo "$m/$c/run$i inicio $(date +%T)" | tee -a "$PROG"
             if ! python3 "$SCR/reset_sim.py" > "$D/reset.log" 2>&1; then
