@@ -51,10 +51,16 @@ respawn_chave() {
     sleep 3
     # Com tempo limite: em 2026-12-02 o gzserver morreu depois do spawn e
     # este echo esperou uma hora por uma mensagem que nunca viria.
-    for _ in 1 2 3; do
-        timeout 30 rosservice call /gazebo/get_world_properties 2>/dev/null \
-            | grep -q chave_seccionadora_fixture && return 0
-        sleep 5
+    for tentativa in 1 2; do
+        for _ in 1 2 3; do
+            timeout 30 rosservice call /gazebo/get_world_properties 2>/dev/null \
+                | grep -q chave_seccionadora_fixture && return 0
+            sleep 5
+        done
+        # Logo depois de o stack subir, a chave já spawnou com sucesso e
+        # mesmo assim sumiu do mundo (2× com gui:=true): spawna de novo.
+        [ "$tentativa" = 1 ] && timeout 60 roslaunch b166er_robot spawn_chave_fixture.launch \
+            $(args_chave "$1") >> "$OUT/spawn_$1.log" 2>&1 && sleep 3
     done
     return 1
 }
@@ -87,6 +93,14 @@ for m in $MONTAGENS; do
             continue
         fi
         for i in $(seq 1 "$N"); do
+            # STACK NOVO A CADA ~RUNS_POR_STACK execuções (2026-12-04): a
+            # bateria fusao_cf2 deu 5 OK e depois 5 abortadas seguidas, todas
+            # depois de ~2500 s de simulação no mesmo stack (RELATORIO64);
+            # nenhuma bateria anterior tinha passado de 5 por stack.
+            if [ "$i" -gt 1 ] && [ $(( (i - 1) % ${RUNS_POR_STACK:-5} )) -eq 0 ]; then
+                echo "$m/$c: reiniciando o stack depois de $((i - 1)) execuções $(date +%T)" | tee -a "$PROG"
+                sobe_stack "$m" && respawn_chave "$c" || { echo "$m/$c: stack não subiu — interrompida" | tee -a "$PROG"; exit 1; }
+            fi
             D="$OUT/$m/$c/run$i"; mkdir -p "$D"
             echo "$m/$c/run$i inicio $(date +%T)" | tee -a "$PROG"
             if ! python3 "$SCR/reset_sim.py" > "$D/reset.log" 2>&1; then

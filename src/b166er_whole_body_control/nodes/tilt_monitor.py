@@ -58,11 +58,14 @@ class TiltMonitor(object):
     def __init__(self):
         rospy.init_node('tilt_monitor')
 
-        # 0,25 rad ≈ 14° — o Pioneer 3-AT ainda se recupera; serve de
-        # alerta antecipado. 0,45 rad ≈ 26° — passou disso nos
-        # tombamentos observados, não volta sozinho.
-        self._warn_tilt = rospy.get_param('~warn_tilt', 0.25)
-        self._crit_tilt = rospy.get_param('~critical_tilt', 0.45)
+        # 2026-12-02 (RELATORIO62, decisão do Marco): 0,087 rad ≈ 5° de
+        # alerta e 0,175 rad ≈ 10° de crítico. Os antigos 14°/26° ficavam
+        # longe demais da operação normal (≤ 1°, picos de ruído ~2°) e perto
+        # demais do ponto de virar: com a chave emperrada o robô passou de
+        # 14° a 25° em 7–35 s e virou em 10 de 19 execuções; travadas
+        # pararam em 26° e 31° sem virar.
+        self._warn_tilt = rospy.get_param('~warn_tilt', 0.087)
+        self._crit_tilt = rospy.get_param('~critical_tilt', 0.175)
 
         self._pub_tilt = rospy.Publisher('/b166er/tilt', Float64, queue_size=1)
         self._pub_warn = rospy.Publisher('/b166er/tilt_warning', Bool,
