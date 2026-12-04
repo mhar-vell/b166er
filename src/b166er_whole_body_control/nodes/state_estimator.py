@@ -101,7 +101,11 @@ class StateEstimator:
         self._yaw_src     = rospy.get_param('~base_yaw_source', 'odom')
         self._imu_topic   = rospy.get_param('~imu_topic', '/imu/data')
         self._imu_mode    = rospy.get_param('~imu_yaw_mode', 'complementar')
-        self._cf_tau      = float(rospy.get_param('~imu_cf_tau_s', 1.0))
+        # tau 0,1 s: com 1 s o filtro herdava o giro simulado ruim (viés
+        # ~1,4 °/s, escala +20%) e errava 1,4° parado e 3,4° girando; com
+        # 0,1 s o ruído ainda cai a ~1/3 (0,51° -> 0,17°) e o erro fica
+        # ~0,1° parado e ~0,8° a 17 °/s (varredura, RELATORIO64).
+        self._cf_tau      = float(rospy.get_param('~imu_cf_tau_s', 0.1))
         self._cf_salto_rad = math.radians(float(rospy.get_param('~imu_cf_salto_deg', 20.0)))
         self._yaw_cf      = None
         self._imu_timeout = float(rospy.get_param('~imu_timeout', 0.5))   # s
