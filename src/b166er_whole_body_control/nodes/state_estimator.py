@@ -91,14 +91,19 @@ class StateEstimator:
         # SÓ COM A IMU NO CHASSI (imu_mount:=chassi): no L1 o yaw da IMU é
         # rumo da base + q1 + π, e o J1 não tem encoder. Por isso o padrão
         # continua "odom" até a IMU ser movida no robô.
-        # imu_yaw_mode: "orientation" (padrão) usa a orientação da IMU (no
+        # imu_yaw_mode: "complementar" (padrão desde 03 Dez) = filtro
+        # complementar giro + orientação (ver _cb_imu); "orientation" usa a
+        # orientação crua da IMU (no
         # AHRS real, bússola + giro fundidos no próprio sensor); "gyro" integra
         # o giroscópio z descontando o viés estimado com a base parada. Na
         # simulação o giro derivou 0,08–0,2 °/s e não via os teleportes do
         # reset, e as missões abortaram; a orientação acompanhou o rumo real.
         self._yaw_src     = rospy.get_param('~base_yaw_source', 'odom')
         self._imu_topic   = rospy.get_param('~imu_topic', '/imu/data')
-        self._imu_mode    = rospy.get_param('~imu_yaw_mode', 'orientation')
+        self._imu_mode    = rospy.get_param('~imu_yaw_mode', 'complementar')
+        self._cf_tau      = float(rospy.get_param('~imu_cf_tau_s', 1.0))
+        self._cf_salto_rad = math.radians(float(rospy.get_param('~imu_cf_salto_deg', 20.0)))
+        self._yaw_cf      = None
         self._imu_timeout = float(rospy.get_param('~imu_timeout', 0.5))   # s
         self._imu_t       = None     # stamp da última IMU
         self._imu_yaw_ori = None     # yaw da orientação da IMU (rad)
@@ -303,17 +308,34 @@ class StateEstimator:
             self._imu_yaw_gyr += 0.5 * (gz + self._imu_gz) * dt
         else:
             gz = gz_cru - self._gz_bias
+        dt_cf = (t - self._imu_t) if (self._imu_t is not None and 0.0 < t - self._imu_t < 0.5) else None
         self._imu_t, self._imu_gz = t, gz
         o = msg.orientation
         self._imu_yaw_ori = math.atan2(2.0 * (o.w * o.z + o.x * o.y),
                                        1.0 - 2.0 * (o.y * o.y + o.z * o.z))
+        # FILTRO COMPLEMENTAR (2026-12-03, RELATORIO64): a orientação crua
+        # oscila ~0,34° entre amostras (até 1,4°) e, com a ferramenta a ~0,7 m
+        # da base, cada grau move a ponta estimada ~12 mm — o teste de perda
+        # do olhal (15 mm) disparou em 2/5 nominais. Curto prazo pelo giro
+        # (suave, sem atraso), longo prazo pela orientação (sem deriva).
+        if self._yaw_cf is None or dt_cf is None or \
+                abs(self._wrap(self._imu_yaw_ori - self._yaw_cf)) > self._cf_salto_rad:
+            self._yaw_cf = self._imu_yaw_ori        # início, buraco ou teleporte
+        else:
+            pred = self._yaw_cf + gz * dt_cf
+            k = min(1.0, dt_cf / self._cf_tau)
+            self._yaw_cf = self._wrap(pred + k * self._wrap(self._imu_yaw_ori - pred))
 
     def _imu_yaw(self):
         """Yaw da IMU no modo escolhido, ou None se a IMU está velha."""
         if self._imu_t is None or \
                 rospy.get_time() - self._imu_t > self._imu_timeout:
             return None
-        return self._imu_yaw_gyr if self._imu_mode == 'gyro' else self._imu_yaw_ori
+        if self._imu_mode == 'gyro':
+            return self._imu_yaw_gyr
+        if self._imu_mode == 'complementar':
+            return self._yaw_cf
+        return self._imu_yaw_ori
 
     @staticmethod
     def _wrap(a):
