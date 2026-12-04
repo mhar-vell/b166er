@@ -32,9 +32,11 @@
   <arg name="garra_dx" default="0.03"/>
   <!-- arm_iface: position | velocity (braco:=malha_aberta) — ver movemaster.urdf.xacro -->
   <arg name="arm_iface" default="position"/>
+  <!-- imu_mount: l1 | chassi — onde a AHRS-8 está presa, ver movemaster.urdf.xacro -->
+  <arg name="imu_mount" default="l1"/>
   <param name="robot_description"
          command="$(find xacro)/xacro $(find b166er_robot)/urdf/b166er.urdf.xacro
-                  garra_dx:=$(arg garra_dx) arm_iface:=$(arg arm_iface)"/>
+                  garra_dx:=$(arg garra_dx) arm_iface:=$(arg arm_iface) imu_mount:=$(arg imu_mount)"/>
 
   <!-- Inicia pausado: garante que o braço não cai antes dos controladores
        carregarem. O arm_controller_loader despausa após carregar tudo. -->

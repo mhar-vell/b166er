@@ -32,8 +32,16 @@
   <arg name="z"   default="0.0"/>
   <arg name="yaw" default="3.14159"/>
 
+  <!-- Chave emperrada (bateria de tombamento, 2026-12-01): ver
+       chave_seccionadora_lf.urdf.xacro. Padrões = chave nominal. -->
+  <arg name="chave_atrito"     default="1.5"/>
+  <arg name="chave_travada"    default="false"/>
+  <arg name="lingueta_travada" default="false"/>
+
   <param name="chave_fixture_description"
-         command="$(find xacro)/xacro $(find b166er_robot)/urdf/fixtures/chave_com_tag.urdf.xacro"/>
+         command="$(find xacro)/xacro $(find b166er_robot)/urdf/fixtures/chave_com_tag.urdf.xacro
+                  chave_atrito:=$(arg chave_atrito) chave_travada:=$(arg chave_travada)
+                  lingueta_travada:=$(arg lingueta_travada)"/>
 
   <node name="spawn_chave_fixture" pkg="gazebo_ros" type="spawn_model"
         args="-urdf -model chave_seccionadora_fixture

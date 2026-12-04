@@ -31,6 +31,15 @@
 
        Continua sendo aproximação por primitivas, não réplica de CAD. -->
 
+  <!-- CHAVE EMPERRADA (2026-12-01, bateria de tombamento): a chave real
+       pode estar dura ou travada, e aí quem continua empurrando é o robô.
+       chave_atrito = atrito da lâmina em N·m (1,5 nominal, ver o comentário
+       do blade_joint); chave_travada = a lâmina não gira mesmo com a
+       lingueta solta (junta fixa); lingueta_travada = o olhal não desce
+       (junta fixa; destrava impossível). Padrões = chave nominal, igual a antes. -->
+  <xacro:arg name="chave_atrito" default="1.5"/>
+  <xacro:arg name="chave_travada" default="false"/>
+  <xacro:arg name="lingueta_travada" default="false"/>
   <xacro:macro name="chave_seccionadora_lf" params="parent prefix:=chave_ xyz:='0 0 0' rpy:='0 0 0'">
 
     <!-- MEDIDO NA BANCADA REAL em 2026-08-26 (olhal-dimension.png):
@@ -256,6 +265,21 @@
          notou. Agora é revoluta em torno de X, o que faz a lâmina
          girar no plano Y-Z, para fora da parede. Curso 0 → 30°
          (fechada → aberta), o mesmo confirmado pelo Marco. -->
+    <!-- TRAVADA = JUNTA FIXA (2026-12-02). Curso zero (lower = upper)
+         derrubou o gzserver com segfault, e atrito alto ou não segurou ou
+         derrubou de novo. Fixa com preserveFixedJoint mantém os nomes dos
+         elos (contatos e reset continuam achando a lâmina). -->
+    <xacro:if value="${'$(arg chave_travada)'.lower() == 'true'}">
+      <joint name="${prefix}blade_joint" type="fixed">
+        <parent link="${prefix}bracket"/>
+        <child link="${prefix}blade"/>
+        <origin xyz="0 ${wall_standoff} 0" rpy="0 0 0"/>
+      </joint>
+      <gazebo reference="${prefix}blade_joint">
+        <preserveFixedJoint>true</preserveFixedJoint>
+      </gazebo>
+    </xacro:if>
+    <xacro:unless value="${'$(arg chave_travada)'.lower() == 'true'}">
     <joint name="${prefix}blade_joint" type="revolute">
       <parent link="${prefix}bracket"/>
       <child link="${prefix}blade"/>
@@ -281,8 +305,9 @@
            DESDE 2026-09-03 o atrito não é o que segura a chave fechada:
            é a LINGUETA (abaixo). Este número passa a valer só depois
            que o gatilho soltou. -->
-      <dynamics damping="0.5" friction="1.5"/>
+      <dynamics damping="0.5" friction="$(arg chave_atrito)"/>
     </joint>
+    </xacro:unless>
 
     <!-- ═══ LINGUETA TIPO GATILHO (2026-09-03) ═══
 
@@ -369,6 +394,18 @@
       </inertial>
     </link>
 
+    <!-- Lingueta travada = junta fixa, pelo mesmo motivo da lâmina. -->
+    <xacro:if value="${'$(arg lingueta_travada)'.lower() == 'true'}">
+      <joint name="${prefix}lingueta_joint" type="fixed">
+        <parent link="${prefix}blade"/>
+        <child link="${prefix}lingueta"/>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </joint>
+      <gazebo reference="${prefix}lingueta_joint">
+        <preserveFixedJoint>true</preserveFixedJoint>
+      </gazebo>
+    </xacro:if>
+    <xacro:unless value="${'$(arg lingueta_travada)'.lower() == 'true'}">
     <joint name="${prefix}lingueta_joint" type="prismatic">
       <parent link="${prefix}blade"/>
       <child link="${prefix}lingueta"/>
@@ -382,6 +419,7 @@
       <springStiffness>${lingueta_k}</springStiffness>
       <springReference>-0.010</springReference>
     </gazebo>
+    </xacro:unless>
 
     <!-- ═══ LAÇO: os batentes fixos que prendem a aba ═══
          Presos à placa, na altura do olhal em repouso. Dois blocos, um

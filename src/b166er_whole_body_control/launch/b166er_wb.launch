@@ -102,10 +102,25 @@
          value="$(eval 'true' if arg('mode') == 'gazebo' else 'false')"/>
   <arg name="arm_iface" default="position"
        doc="position | velocity — interface ros_control das juntas; velocity só para diagnóstico (ver abaixo)"/>
+  <arg name="imu_mount" default="l1"
+       doc="l1 | chassi — onde a AHRS-8 está presa (ver movemaster.urdf.xacro).
+            l1 = robô hoje; chassi = posição decidida pelo Marco em 2026-12-01."/>
+  <arg name="base_yaw_source" default="odom"
+       doc="odom | imu — de onde o state_estimator tira o rumo da base. A
+            odometria do Pioneer superestima o giro no lugar ~9× (bancada,
+            01 Dez 2026); imu só vale com imu_mount:=chassi."/>
+  <arg name="imu_yaw_mode" default="orientation"
+       doc="orientation | gyro — com base_yaw_source:=imu, usa a orientação da
+            IMU (padrão) ou integra o giroscópio descontando o viés. O giro
+            simulado derivou 0,08–0,2 °/s e não vê os teleportes do reset
+            (RELATORIO62); a orientação acompanhou o rumo real na simulação
+            e na bancada (giro de 50°, 01 Dez). Conferir a bússola com a IMU
+            no chassi, perto dos motores, antes de confiar no real."/>
   <param name="robot_description"
          command="$(find xacro)/xacro
                   $(find b166er_robot)/urdf/b166er.urdf.xacro
-                  garra_dx:=$(arg garra_dx) arm_iface:=$(arg arm_iface)"/>
+                  garra_dx:=$(arg garra_dx) arm_iface:=$(arg arm_iface)
+                  imu_mount:=$(arg imu_mount)"/>
 
   <!-- Posturas nomeadas do braço (home recolhido, deploy) — usadas
        pelo gazebo_arm_bridge (rampa pós-warm-start e comandos de
@@ -223,6 +238,7 @@
       <arg name="robot_state_pub" value="false"/>
       <arg name="garra_dx"        value="$(arg garra_dx)"/>
       <arg name="arm_iface"       value="$(arg arm_iface)"/>
+      <arg name="imu_mount"       value="$(arg imu_mount)"/>
     </include>
 
     <!-- Controladores ros_control das juntas do braço: posição (histórico)
@@ -305,6 +321,10 @@
       <param name="world_frame"           value="odom"/>
       <param name="rate"                  value="$(arg rate)"/>
       <param name="use_joint_states_seed" value="$(arg ik_seed_ground_truth)"/>
+      <!-- Rumo da base: odom (Pioneer) ou imu. imu só com imu_mount:=chassi
+           (ver state_estimator.py e o RELATORIO62). -->
+      <param name="base_yaw_source"       value="$(arg base_yaw_source)"/>
+      <param name="imu_yaw_mode"          value="$(arg imu_yaw_mode)"/>
     </node>
 
     <!-- 1b · Monitor de inclinação (IMU) — segurança de tombamento -->
