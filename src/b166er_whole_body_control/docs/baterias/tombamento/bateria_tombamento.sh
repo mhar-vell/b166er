@@ -43,6 +43,14 @@ args_chave() {
 }
 
 respawn_chave() {
+    # Chave nominal já no mundo (o sim_stack.sh start a coloca): não apaga e
+    # recoloca. Apagar e recolocar logo depois de o stack subir derrubou o
+    # gzserver algumas vezes (04 Dez: spawn OK aos 64 s de simulação e o
+    # Gazebo morto em seguida — a bateria inteira pulada).
+    if [ "$1" = nominal ] && timeout 30 rosservice call /gazebo/get_world_properties 2>/dev/null \
+            | grep -q chave_seccionadora_fixture; then
+        return 0
+    fi
     rosservice call /gazebo/delete_model "model_name: 'chave_seccionadora_fixture'" >/dev/null 2>&1
     sleep 2
     # shellcheck disable=SC2046
