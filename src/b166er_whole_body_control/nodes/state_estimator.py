@@ -117,6 +117,7 @@ class StateEstimator:
         self._fus_raw     = None     # (x, y, yaw) da odometria no passo anterior
         self._fus_imu     = None     # leitura da IMU no passo anterior
         self._reancora_t  = -1.0     # stamp da IMU no último reancoramento
+        self._ancorada    = False    # referência da IMU tomada com a base parada
         # VIÉS DO GIROSCÓPIO (2026-12-02). Integrar o giro z sem tratar o
         # viés derivou ~0,08 °/s no Gazebo (6,8° em 80 s parado; >20° numa
         # missão) e abortou 5/5 missões; todo giroscópio real também tem
@@ -367,44 +368,54 @@ class StateEstimator:
         yo = math.atan2(2.0 * (o.w * o.z + o.x * o.y), 1.0 - 2.0 * (o.y * o.y + o.z * o.z))
         raw = (p.x, p.y, yo)
         yi = self._imu_yaw()
+        t_msg = msg.header.stamp.to_sec()
         if self._fus is None:
-            # Primeiro passo: a pose fundida nasce igual à da odometria.
-            self._fus, self._fus_raw, self._fus_imu = raw, raw, yi
+            # Primeiro passo: a pose fundida nasce igual à da odometria e fica
+            # SEM ÂNCORA da IMU até a base parar (ver abaixo).
+            self._fus, self._fus_raw, self._fus_imu = raw, raw, None
+            self._ancorada = False
+            self._parada_na_janela(t_msg, raw)
         elif math.hypot(raw[0] - self._fus_raw[0], raw[1] - self._fus_raw[1]) > self._fus_salto_m \
                 or abs(self._wrap(raw[2] - self._fus_raw[2])) > self._fus_salto_rad:
             rospy.logwarn('[state_estimator] odometria saltou — pose fundida reancorada nela')
-            # A referência da IMU é tomada da PRÓXIMA leitura, posterior ao
-            # salto: a última ainda é de antes, e na seguinte a orientação já
-            # traz o giro do teleporte — somado de novo, virava um erro fixo
-            # do tamanho do giro (rumo_imu_v4 run1: −24° a missão inteira).
+            # Referência da IMU só depois: a leitura de agora pode ser de antes
+            # do teleporte (física pausada no reset; reacao_v1: −25° fixos).
             self._fus, self._fus_raw, self._fus_imu = raw, raw, None
-            # ... e só uma leitura ~fus_reancora_s DEPOIS do salto: com a
-            # física pausada no reset, a primeira leitura posterior ainda
-            # trazia a orientação de antes do teleporte (reacao_v1: −25°
-            # fixos, 5/5 abortadas). Até lá o rumo segue a odometria.
-            self._reancora_t = max(self._imu_t or 0.0,
-                                   msg.header.stamp.to_sec() + self._fus_reancora_s)
+            self._ancorada = False
+            self._reancora_t = max(self._imu_t or 0.0, t_msg + self._fus_reancora_s)
+            self._odom_hist.clear()
             self._base_parada = False
+        elif not self._ancorada:
+            # ÂNCORA COM A BASE PARADA (2026-12-05, RELATORIO66). Antes a
+            # referência da IMU era tomada na primeira leitura disponível,
+            # com a base ainda assentando ou girando, e o descompasso entre a
+            # IMU e a odometria virava um desvio de rumo FIXO por sessão
+            # (−0,1° a −0,55°, RELATORIO65) que decidia se a missão falhava.
+            # Agora a pose segue a odometria até a base ficar parada pela
+            # janela (~parada_janela_s), e só então a IMU vira referência. No
+            # robô real a base está parada ao ligar: ancora logo.
+            self._base_parada = self._parada_na_janela(t_msg, raw)
+            self._fus, self._fus_raw = raw, raw
+            if self._base_parada and yi is not None and self._imu_t is not None \
+                    and self._imu_t > self._reancora_t:
+                self._fus_imu = yi
+                self._ancorada = True
+                rospy.loginfo('[state_estimator] fusão ancorada com a base parada '
+                              '(rumo %.2f°)', math.degrees(raw[2]))
         else:
             px, py, pyo = self._fus_raw
-            self._base_parada = self._parada_na_janela(msg.header.stamp.to_sec(), raw)
+            self._base_parada = self._parada_na_janela(t_msg, raw)
             # Passo da odometria no referencial DELA (frente, lado): no robô
             # real o lado é zero (rosaria); no Gazebo a odometria é a pose
-            # verdadeira e o robô escorrega de lado — descartar isso derivava
-            # a posição. O passo inteiro é aplicado no rumo da fusão.
+            # verdadeira e o robô escorrega de lado. O passo inteiro é
+            # aplicado no rumo da fusão.
             dx, dy = raw[0] - px, raw[1] - py
             df = dx * math.cos(pyo) + dy * math.sin(pyo)
             dl = -dx * math.sin(pyo) + dy * math.cos(pyo)
             x, y, yaw = self._fus
-            if yi is not None and self._fus_imu is not None:
+            if yi is not None:
                 dyaw = self._wrap(yi - self._fus_imu)
-            elif yi is not None and self._imu_t is not None and self._imu_t > self._reancora_t:
-                # Primeira leitura válida da IMU depois de um reancoramento:
-                # vira a referência; neste passo o rumo não muda.
-                dyaw = 0.0
-            elif self._fus_imu is None and self._reancora_t > 0.0:
-                # Esperando a leitura válida depois do salto: segue a odometria.
-                dyaw = self._wrap(yo - pyo)
+                self._fus_imu = yi
             else:
                 # IMU ausente ou velha: segue o incremento da odometria
                 # (errado nos giros, mas melhor que congelar o rumo).
@@ -420,8 +431,6 @@ class StateEstimator:
             self._fus = (x + df * math.cos(meio) - dl * math.sin(meio),
                          y + df * math.sin(meio) + dl * math.cos(meio), self._wrap(novo))
             self._fus_raw = raw
-            if yi is not None and self._imu_t is not None and self._imu_t > self._reancora_t:
-                self._fus_imu = yi
         out = Odometry()
         out.header = msg.header
         out.child_frame_id = msg.child_frame_id
