@@ -1,0 +1,279 @@
+[31mWARNING: disk usage in log directory [/home/marco/.ros/log] is over 1GB.
+It's recommended that you use the 'rosclean' command.[0m
+the rosdep view is empty: call 'sudo rosdep init' and 'rosdep update'
+[WARN] [1796452791.242878, 2022.529000]: [mission] SEARCH: ajuste não convergiu em 8s (raio 0.57) — amostrando assim mesmo
+[WARN] [1796452797.517347, 2028.713000]: [mission] SEARCH: 10 de 25 amostras descartadas como outlier (>0.15 m ou >0.20 rad da mediana)
+[WARN] [1796452797.579348, 2028.776000]: [mission] SEARCH: faixa da tag com só 16 pontos — BUSCA DO ÂNGULO pelo laser: parede a +12.0° do yaw da tag e +110 mm da posição (72 pontos na reta)
+[INFO] [1796452662.143279, 0.000000]: garra_dx = 0.000 m (fechada)
+[INFO] [1796452662.197914, 1895.013000]: State machine starting in initial state 'HOMING' with userdata: 
+	[]
+[INFO] [1796452662.398806, 1895.214000]: [mission] pose de partida registrada: (-0.01, 1.00, 0.03 rad)
+[INFO] [1796452662.401276, 1895.216000]: [mission] HOMING: procurando os fins de curso (J4, J3, J2, J5, J1)
+[INFO] [1796452740.994275, 1972.917000]: [mission] HOMING: cinco switches achados — referência das juntas estabelecida
+[INFO] [1796452740.995899, 1972.918000]: State machine transitioning 'HOMING':'ok'-->'HOME_POSITION'
+[INFO] [1796452740.998375, 1972.921000]: [mission] postura "home" comandada: [0.0, 1.5708, -2.12058, 0.0, 0.0]
+[INFO] [1796452761.301471, 1993.022000]: [mission] HOME_POSITION: braço em HOME POSITION (J1/J5 em zero, J2 vertical, J3 no switch, J4 zero)
+[INFO] [1796452761.302799, 1993.023000]: State machine transitioning 'HOME_POSITION':'ok'-->'SEARCH'
+[INFO] [1796452761.304537, 1993.025000]: [mission] postura "search" comandada: [0.0, 1.0, -1.0, 0.0, 0.0]
+[INFO] [1796452781.664660, 2013.126000]: [mission] SEARCH — girando à procura da tag...
+[INFO] [1796452781.665952, 2013.127000]: [mission] SEARCH: amostra quando a tag estiver a raio 0.35-0.50 do quadro (vista oblíqua; omega fina 0.15 rad/s)
+[INFO] [1796452783.053825, 2014.478000]: [mission] SEARCH: tag a raio 0.95 — girando até <= 0.50
+[INFO] [1796452791.244584, 2022.530000]: [mission] tag avistada — parando para medir
+[INFO] [1796452792.266666, 2023.538000]: [mission] âncora engatada (coleta do SEARCH)
+[INFO] [1796452792.267745, 2023.540000]: [mission] SEARCH: coleta com dither ±0.05 rad/s (período 3.0 s)
+[INFO] [1796452797.509787, 2028.707000]: [mission] âncora solta — 11 correções de deriva
+[INFO] [1796452797.510808, 2028.708000]: [mission] SEARCH: âncora corrigiu a deriva 11 vez(es) durante a coleta
+[INFO] [1796452797.518301, 2028.715000]: [mission] SEARCH: 15 amostras — parede (0.017, 3.111, -0.003) yaw=2.939
+[INFO] [1796452797.581568, 2028.778000]: [mission] SEARCH: parede pelo LASER — 55 pontos, resíduo 4.9 mm: profundidade +108.8 mm e yaw +11.76° em relação à tag → parede (0.017, 3.002, -0.003) yaw=-3.139
+[INFO] [1796452797.583287, 2028.780000]: [mission] parede localizada em (0.017, 3.002, -0.003)
+[INFO] [1796452797.587760, 2028.784000]: State machine transitioning 'SEARCH':'found'-->'APPROACH'
+[INFO] [1796452797.589244, 2028.785000]: [mission] APPROACH etapa 1/2 — 1.30 m do olhal, alvo (0.22, 1.57, 1.57 rad)
+[INFO] [1796452800.031730, 2031.187000]: [mission] APPROACH: alinhado, avançando (0.68 m)
+[INFO] [1796452800.081910, 2031.237000]: [mission] teto por postura ativo no drive: v<=0.21 w<=0.50 rampa 0.49/1.49
+[INFO] [1796452805.921840, 2036.987000]: [mission] APPROACH: chegou, ajustando heading final
+[INFO] [1796452805.973525, 2037.037000]: [mission] APPROACH: concluído
+[INFO] [1796452806.996820, 2038.041000]: [mission] âncora engatada (coleta do APPROACH/remedida)
+[INFO] [1796452806.997596, 2038.042000]: [mission] APPROACH/remedida: coleta com dither ±0.05 rad/s (período 3.0 s)
+[INFO] [1796452808.137977, 2039.168000]: [mission] âncora solta — 1 correções de deriva
+[INFO] [1796452808.139997, 2039.170000]: [mission] APPROACH/remedida: âncora corrigiu a deriva 1 vez(es) durante a coleta
+[INFO] [1796452808.142622, 2039.172000]: [mission] APPROACH/remedida: 10 amostras — parede (0.003, 2.993, -0.004) yaw=-3.114
+[INFO] [1796452808.195118, 2039.224000]: [mission] APPROACH/remedida: parede pelo LASER — 80 pontos, resíduo 4.5 mm: profundidade -9.0 mm e yaw -1.71° em relação à tag → parede (0.003, 3.002, -0.004) yaw=3.139
+[INFO] [1796452808.196270, 2039.225000]: [mission] APPROACH etapa 2/2 — 0.88 m do olhal, alvo (0.37, 1.99, 1.57 rad)
+[INFO] [1796452810.230471, 2041.226000]: [mission] APPROACH: alinhado, avançando (0.52 m)
+[INFO] [1796452810.281898, 2041.276000]: [mission] teto por postura ativo no drive: v<=0.21 w<=0.50 rampa 0.50/1.49
+[INFO] [1796452814.897154, 2045.776000]: [mission] APPROACH: chegou, ajustando heading final
+[INFO] [1796452817.092538, 2047.926000]: [mission] APPROACH: concluído
+[INFO] [1796452817.097067, 2047.930000]: State machine transitioning 'APPROACH':'arrived'-->'REFINE'
+[INFO] [1796452817.098290, 2047.932000]: [mission] REFINE — remedindo a parede de perto (10 amostras)
+[INFO] [1796452817.099574, 2047.933000]: [mission] postura "refine" comandada: [0.0, 1.0, -1.0, -0.23, 0.0]
+[INFO] [1796452838.536844, 2069.038000]: [mission] âncora engatada (coleta do REFINE)
+[INFO] [1796452838.540153, 2069.041000]: [mission] REFINE: coleta com dither ±0.05 rad/s (período 3.0 s)
+[INFO] [1796452839.689737, 2070.173000]: [mission] âncora solta — 2 correções de deriva
+[INFO] [1796452839.691025, 2070.174000]: [mission] REFINE: âncora corrigiu a deriva 2 vez(es) durante a coleta
+[INFO] [1796452839.694486, 2070.177000]: [mission] REFINE: 10 amostras — parede (0.002, 3.000, 0.000) yaw=3.133
+[INFO] [1796452839.747433, 2070.230000]: [mission] REFINE: parede pelo LASER — 81 pontos, resíduo 4.7 mm: profundidade -1.7 mm e yaw +0.94° em relação à tag → parede (0.002, 3.002, 0.000) yaw=-3.133
+[INFO] [1796452839.748621, 2070.231000]: [mission] REFINE: deslocou 0.004 m da estimativa anterior
+[INFO] [1796452839.749337, 2070.232000]: [mission] olhal estimado em (0.203, 2.873, 0.805)
+[INFO] [1796452839.752991, 2070.236000]: State machine transitioning 'REFINE':'ok'-->'DEPLOY'
+[INFO] [1796452839.754148, 2070.237000]: [mission] DEPLOY: IK resolvida para a POSE DE MANIPULAÇÃO (0.21, 2.19, 1.58 rad), não para a atual
+[INFO] [1796452844.909799, 2075.070000]: [mission] DEPLOY: IK nivelada 0.0222 m, só eixo 0.0003 m — a MISSÃO INTEIRA usa "eixo"
+[INFO] [1796452844.912859, 2075.389000]: [mission] DEPLOY: IK da ponta resolvida (resíduo 0.0003 m, degrau 6.0°) — pré-posicionando em [ -8.8  59.4 -16.4 -90.1   6.1] graus
+[INFO] [1796452850.497242, 2080.891000]: [mission] plano de exclusão publicado: parede em [2.000e-03 3.002e+00 0.000e+00], normal segura [ 0.008 -1.     0.   ]
+[INFO] [1796452850.716761, 2081.104000]: [mission] teto por postura ativo no drive: v<=0.27 w<=0.50 rampa 0.57/1.29
+[INFO] [1796452857.327703, 2087.604000]: [mission] DEPLOY/aproxima: alinhado, avançando (0.31 m)
+[INFO] [1796452857.381681, 2087.655000]: [mission] teto por postura ativo no drive: v<=0.28 w<=0.50 rampa 0.57/1.29
+[INFO] [1796452860.806123, 2091.005000]: [mission] DEPLOY/aproxima: chegou, ajustando heading final
+[INFO] [1796452866.659622, 2096.754000]: [mission] DEPLOY/aproxima: concluído
+[INFO] [1796452866.661027, 2096.756000]: State machine transitioning 'DEPLOY':'ok'-->'MANIPULATE'
+[INFO] [1796452866.662501, 2096.757000]: [mission] fase "orienta": modo IK iterativa (YAML)
+[INFO] [1796452866.668486, 2096.763000]: [mission] âncora engatada (fase "orienta")
+[INFO] [1796452870.302647, 2100.329000]: [mission] fase "orienta" it0: ponta (0.291, 2.769, 0.824) erro=0.0115 | degrau eixo 10.0° | rolagem 10.6° | IK pediu [-17.6  49.6 -10.2 -75.2   7.4] | faltou [ 0.   1.  -2.1  2.   0.1] graus
+[INFO] [1796452870.303835, 2100.330000]: [mission] âncora solta — 5 correções de deriva
+[INFO] [1796452870.304377, 2100.331000]: [mission] fase "orienta" alcançada em 1 iteração(ões) (0.0115 m) — âncora corrigiu 5 vez(es)
+[INFO] [1796452870.813535, 2100.833000]: [mission] fase "aproxima_lateral": modo IK iterativa (YAML)
+[INFO] [1796452870.817010, 2100.836000]: [mission] âncora engatada (fase "aproxima_lateral")
+[INFO] [1796452875.185729, 2105.130000]: [mission] fase "aproxima_lateral" it0: ponta (0.292, 2.871, 0.813) erro=0.0034 | degrau eixo 10.3° | rolagem 14.7° | IK pediu [-16.2  34.   -4.8 -48.7   3.9] | faltou [ 0.5  0.3  4.8  0.7 -0.3] graus
+[INFO] [1796452875.187354, 2105.131000]: [mission] fase "aproxima_lateral" it0: no frame da parede eixo=-1.4 prof=+0.0 alt=-3.1 mm (tolerância 40/8/5)
+[INFO] [1796452875.188235, 2105.132000]: [mission] âncora solta — 1 correções de deriva
+[INFO] [1796452875.189019, 2105.133000]: [mission] fase "aproxima_lateral" alcançada em 1 iteração(ões) (0.0034 m) — âncora corrigiu 1 vez(es)
+[ERROR] [1796452885.344510, 2115.141000]: [mission] fase "atravessa_busca": 1 iterações sem fechar (0.0039 m, tolerância 0.020)
+[WARN] [1796452885.346236, 2115.143000]: [mission] busca da haste: HASTE ENCOSTOU depois de 1 passo(s); a ponta está +2.8 mm além do alvo da atravessa. Parede deslocada +2.8 mm pelo eixo do furo.
+[WARN] [1796452892.102845, 2121.768000]: [mission] fase "destrava": descida estagnou em 16.0 mm (mín 10 para aceitar; alvo 18) — fim de curso do mecanismo, fechando a fase
+[INFO] [1796452875.694716, 2105.636000]: [mission] fase "atravessa": modo IK iterativa (YAML)
+[INFO] [1796452875.696103, 2105.637000]: [mission] fase "atravessa": passo intermediário em X = -60 mm
+[INFO] [1796452875.700211, 2105.641000]: [mission] âncora engatada (fase "atravessa_passo")
+[INFO] [1796452878.043908, 2107.940000]: [mission] fase "atravessa_passo" it0: ponta (0.262, 2.870, 0.808) erro=0.0027 | degrau eixo 8.2° | rolagem 7.9° | IK pediu [-13.8  34.8  -4.6 -51.    3.2] | faltou [ 0.2  2.7 -6.3  3.4 -0.1] graus
+[INFO] [1796452878.045505, 2107.941000]: [mission] fase "atravessa_passo" it0: no frame da parede eixo=-1.0 prof=-0.7 alt=+2.4 mm (tolerância 12/8/6)
+[INFO] [1796452878.046362, 2107.942000]: [mission] fase "atravessa_passo" alcançada em 1 iteração(ões) (0.0027 m)
+[INFO] [1796452878.047054, 2107.943000]: [mission] fase "atravessa": passo intermediário em X = -35 mm
+[INFO] [1796452878.048836, 2107.945000]: [mission] âncora engatada (fase "atravessa_passo")
+[INFO] [1796452880.276543, 2110.148000]: [mission] fase "atravessa_passo" it0: ponta (0.237, 2.869, 0.812) erro=0.0027 | degrau eixo 6.5° | rolagem 6.3° | IK pediu [-11.7  37.4  -9.3 -49.5   2.6] | faltou [ 0.1  1.1 -2.   0.9 -0.1] graus
+[INFO] [1796452880.279293, 2110.151000]: [mission] fase "atravessa_passo" it0: no frame da parede eixo=-1.4 prof=-1.0 alt=-2.0 mm (tolerância 12/8/6)
+[INFO] [1796452880.282657, 2110.154000]: [mission] fase "atravessa_passo" alcançada em 1 iteração(ões) (0.0027 m)
+[INFO] [1796452880.287008, 2110.158000]: [mission] âncora engatada (fase "atravessa")
+[INFO] [1796452882.785665, 2112.629000]: [mission] fase "atravessa" it0: ponta (0.211, 2.871, 0.808) erro=0.0032 | degrau eixo 4.8° | rolagem 4.1° | IK pediu [ -9.7  38.3 -10.4 -49.8   2. ] | faltou [ 0.2  0.4 -1.   0.4 -0.3] graus
+[INFO] [1796452882.787145, 2112.630000]: [mission] fase "atravessa" it0: no frame da parede eixo=-2.7 prof=+0.3 alt=+1.8 mm (tolerância 6/6/5)
+[INFO] [1796452882.787965, 2112.631000]: [mission] fase "atravessa" alcançada em 1 iteração(ões) (0.0032 m)
+[INFO] [1796452882.790469, 2112.634000]: [mission] âncora engatada (fase "atravessa_busca")
+[INFO] [1796452885.340503, 2115.137000]: [mission] fase "atravessa_busca" it0: ponta (0.211, 2.870, 0.813) erro=0.0039 | degrau eixo 4.5° | rolagem 4.2° | IK pediu [ -9.5  38.4 -10.5 -50.1   1.8] | faltou [ 0.2  0.6 -0.9  0.8 -0.1] graus
+[INFO] [1796452885.343381, 2115.140000]: [mission] fase "atravessa_busca" it0: no frame da parede eixo=+2.2 prof=-0.2 alt=-3.2 mm (tolerância 2/8/6)
+[INFO] [1796452885.345594, 2115.142000]: [mission] busca da haste: passo 1, alvo X -5 mm, ponta X -7.2 mm (avançou +0.2 mm)
+[INFO] [1796452885.346935, 2115.144000]: [mission] olhal estimado em (0.200, 2.873, 0.805) após a busca da haste
+[INFO] [1796452885.853842, 2115.647000]: [mission] fase "captura": modo IK iterativa (YAML)
+[INFO] [1796452885.855785, 2115.648000]: [mission] âncora engatada (fase "captura")
+[INFO] [1796452889.242420, 2118.952000]: [mission] fase "captura" it0: ponta (0.211, 2.872, 0.791) erro=0.0044 | degrau eixo 4.6° | rolagem 4.7° | IK pediu [ -9.2  37.3 -10.8 -50.    2. ] | faltou [-0.2 -0.1 -0.8  0.7  0.1] graus
+[INFO] [1796452889.245020, 2118.955000]: [mission] fase "captura" it0: no frame da parede eixo=+0.4 prof=-1.1 alt=+4.3 mm (tolerância 6/6/10)
+[INFO] [1796452889.246330, 2118.956000]: [mission] fase "captura" alcançada em 1 iteração(ões) (0.0044 m)
+[INFO] [1796452889.250189, 2118.960000]: [mission] captura: ponta registrada em eixo=-10.4 prof=+1.1 alt=-14.3 mm (zero da descida do destrava e da deriva de eixo)
+[INFO] [1796452889.754984, 2119.461000]: [mission] fase "destrava": alvo em altura relativo à captura: -38.0 mm (captura -14.3 − alvo de descida 28; curso mín 18); eixo = o da captura (-10.4 mm)
+[INFO] [1796452889.757179, 2119.463000]: [mission] fase "destrava": modo whole-body/Fuzzy (YAML)
+[INFO] [1796452889.961679, 2119.664000]: [mission] plano de exclusão publicado: parede em [-1.000e-03  3.002e+00  0.000e+00], normal segura [ 0.008 -1.     0.   ]
+[INFO] [1796452890.267268, 2119.966000]: [mission] fase "destrava": whole-body assumiu (base livre, restrita pelo plano de exclusão)
+[INFO] [1796452890.269056, 2119.967000]: [mission] fase "destrava": whole-body a 0.0190 m do alvo — eixo=+0.0 prof=-1.3 alt=-18.9 mm
+[INFO] [1796452892.322988, 2121.982000]: [mission] destrava: ponta desceu 15.9 mm desde a captura (critério observável) | lingueta 20.0 mm (só na simulação)
+[INFO] [1796452892.325603, 2121.985000]: [mission] destrava: lingueta em 20.0 mm — gatilho solto
+[INFO] [1796452892.840227, 2122.487000]: [mission] fase "libera": eixo do alvo = o da captura (-10.4 mm)
+[INFO] [1796452892.841553, 2122.488000]: [mission] fase "libera": puxa mantendo a altura do fim do destrava (-25.9 mm), sem subir
+[INFO] [1796452892.842633, 2122.489000]: [mission] fase "libera": modo whole-body/Fuzzy (YAML)
+[INFO] [1796452893.047419, 2122.692000]: [mission] plano de exclusão publicado: parede em [-1.000e-03  3.002e+00  0.000e+00], normal segura [ 0.008 -1.     0.   ]
+[INFO] [1796452893.359456, 2122.997000]: [mission] fase "libera": whole-body assumiu (base livre, restrita pelo plano de exclusão)
+[INFO] [1796452893.361820, 2122.999000]: [mission] fase "libera": whole-body a 0.0285 m do alvo — eixo=-0.1 prof=+28.4 alt=+0.8 mm
+[INFO] [1796452895.514503, 2125.099000]: [mission] fase "libera": whole-body a 0.0067 m do alvo — eixo=-0.7 prof=+2.3 alt=+6.3 mm
+[INFO] [1796452896.854159, 2126.398000]: [mission] fase "libera" alcançada por whole-body em 3.4s (0.0026 m) — no frame da parede eixo=-0.6 prof=+0.8 alt=-2.4 mm (tolerância 40/8/6)
+[INFO] [1796452897.581397, 2127.104000]: [mission] fase "arco1": eixo do alvo = o da captura (-10.4 mm)
+[INFO] [1796452897.582897, 2127.105000]: [mission] fase "arco1": modo whole-body/Fuzzy (YAML)
+[INFO] [1796452897.792700, 2127.307000]: [mission] plano de exclusão publicado: parede em [-1.000e-03  3.002e+00  0.000e+00], normal segura [ 0.008 -1.     0.   ]
+[INFO] [1796452898.113684, 2127.621000]: [mission] fase "arco1": whole-body assumiu (base livre, restrita pelo plano de exclusão)
+[INFO] [1796452898.115064, 2127.622000]: [mission] fase "arco1": arco deslizante — raio 200 mm, fim em 15.0°, antecipação 15 mm, pressão -25.0 mm
+[INFO] [1796452898.117539, 2127.624000]: [mission] fase "arco1": arco — ponta em 8.0°, alvo deslizante em 12.3° (prof +42.5 alt -29.5 mm)
+[INFO] [1796452898.118804, 2127.626000]: [mission] fase "arco1": whole-body a 0.0263 m do alvo — eixo=-0.6 prof=+24.0 alt=-10.7 mm
+[INFO] [1796452899.234766, 2128.722000]: [mission] fase "arco1": arco — ponta em 11.8°, alvo deslizante em 15.0° (prof +51.8 alt -31.8 mm)
+[INFO] [1796452899.743275, 2129.222000]: [mission] fase "arco1" alcançada por whole-body em 1.6s (0.0050 m) — no frame da parede eixo=-0.9 prof=+4.8 alt=-0.6 mm (tolerância 40/10/15)
+[INFO] [1796452899.743979, 2129.223000]: [mission] arco1: SOLTURA observável — recuo 45.9 mm desde a captura (mín 40) com deriva de eixo +0.9 mm → SOLTA
+[INFO] [1796452899.954031, 2129.432000]: [mission] waypoint de 15° — lâmina medida em 12.3° (abertura por CONTATO)
+[INFO] [1796452900.471713, 2129.933000]: [mission] fase "arco2": eixo do alvo = o da captura (-10.4 mm)
+[INFO] [1796452900.473142, 2129.934000]: [mission] fase "arco2": modo whole-body/Fuzzy (YAML)
+[INFO] [1796452900.677472, 2130.136000]: [mission] plano de exclusão publicado: parede em [-1.000e-03  3.002e+00  0.000e+00], normal segura [ 0.008 -1.     0.   ]
+[INFO] [1796452900.979840, 2130.438000]: [mission] fase "arco2": whole-body assumiu (base livre, restrita pelo plano de exclusão)
+[INFO] [1796452900.980999, 2130.438000]: [mission] fase "arco2": arco deslizante — raio 200 mm, fim em 30.0°, antecipação 15 mm, pressão -25.0 mm
+[INFO] [1796452900.983205, 2130.441000]: [mission] fase "arco2": arco — ponta em 14.6°, alvo deslizante em 18.9° (prof +64.7 alt -35.8 mm)
+[INFO] [1796452900.986950, 2130.444000]: [mission] fase "arco2": whole-body a 0.0528 m do alvo — eixo=-0.9 prof=+49.7 alt=-17.8 mm
+[INFO] [1796452902.095994, 2131.538000]: [mission] fase "arco2": arco — ponta em 19.7°, alvo deslizante em 24.0° (prof +81.2 alt -42.2 mm)
+[WARN] [1796452911.101204, 2140.385000]: [mission] RETRACT: ponta a 0.150 m do olhal — saindo em degraus: sobe 30 mm, 120 mm pelo eixo do furo, 100 mm para fora, antes de recolher
+[ERROR] [1796452956.483545, 2184.869000]: [mission] fase "saida_sobe": 5 iterações sem fechar (0.0170 m, tolerância 0.020)
+[WARN] [1796452956.485965, 2184.871000]: [mission] RETRACT: degrau "saida_sobe" não fechou — seguindo para o próximo
+[INFO] [1796452903.103161, 2132.538000]: [mission] fase "arco2": whole-body a 0.0253 m do alvo — eixo=-1.0 prof=+24.0 alt=-7.7 mm
+[INFO] [1796452903.206775, 2132.638000]: [mission] fase "arco2": arco — ponta em 22.5°, alvo deslizante em 26.8° (prof +90.1 alt -46.4 mm)
+[INFO] [1796452904.334136, 2133.738000]: [mission] fase "arco2": arco — ponta em 24.5°, alvo deslizante em 28.8° (prof +96.5 alt -49.8 mm)
+[INFO] [1796452905.149070, 2134.539000]: [mission] fase "arco2": whole-body a 0.0089 m do alvo — eixo=+0.6 prof=+8.7 alt=-1.5 mm
+[INFO] [1796452905.450922, 2134.838000]: [mission] fase "arco2": arco — ponta em 27.9°, alvo deslizante em 30.0° (prof +100.0 alt -51.8 mm)
+[INFO] [1796452905.452985, 2134.840000]: [mission] fase "arco2" alcançada por whole-body em 4.4s (0.0065 m) — no frame da parede eixo=+0.7 prof=+6.4 alt=-0.4 mm (tolerância 40/10/15)
+[INFO] [1796452905.675305, 2135.055000]: [mission] waypoint de 30° — lâmina medida em 29.2° (abertura por CONTATO)
+[INFO] [1796452906.195355, 2135.557000]: [mission] fase "desengata": eixo do alvo relativo à captura (-100.4 mm)
+[INFO] [1796452906.197784, 2135.559000]: [mission] fase "desengata": modo whole-body/Fuzzy (YAML)
+[INFO] [1796452906.408750, 2135.762000]: [mission] plano de exclusão publicado: parede em [-1.000e-03  3.002e+00  0.000e+00], normal segura [ 0.008 -1.     0.   ]
+[INFO] [1796452906.724977, 2136.065000]: [mission] fase "desengata": whole-body assumiu (base livre, restrita pelo plano de exclusão)
+[INFO] [1796452907.230951, 2136.567000]: [mission] fase "desengata": whole-body a 0.0865 m do alvo — eixo=-86.4 prof=+3.7 alt=+1.6 mm
+[INFO] [1796452909.355644, 2138.667000]: [mission] fase "desengata": whole-body a 0.0256 m do alvo — eixo=+3.4 prof=-0.4 alt=+25.4 mm
+[INFO] [1796452909.963225, 2139.267000]: [mission] fase "desengata" alcançada por whole-body em 3.2s (0.0069 m) — no frame da parede eixo=-1.1 prof=+0.8 alt=-6.7 mm (tolerância 15/20/20)
+[INFO] [1796452910.687660, 2139.978000]: [mission] MANIPULATE concluída — chave ABERTA, lâmina medida em 29.9°
+[INFO] [1796452910.690480, 2139.981000]: State machine transitioning 'MANIPULATE':'done'-->'RETRACT'
+[INFO] [1796452911.109472, 2140.393000]: [mission] âncora engatada (fase "saida_sobe")
+[INFO] [1796452932.967735, 2161.801000]: [mission] fase "saida_sobe" it0: ponta (0.292, 2.777, 0.809) erro=0.0227 | degrau eixo 10.5° | rolagem 11.3° | IK pediu [-16.   35.6  -9.3 -49.    4.3] | faltou [ 0.6  2.7 -3.   2.6 -0. ] graus
+[INFO] [1796452932.971385, 2161.804000]: [mission] fase "saida_sobe" it0: no frame da parede eixo=-11.2 prof=+3.1 alt=-19.6 mm (tolerância 30/20/10)
+[INFO] [1796452936.447595, 2165.216000]: [mission] fase "saida_sobe" it1: ponta (0.316, 2.769, 0.764) erro=0.0287 | degrau eixo 10.9° | rolagem 10.1° | IK pediu [-16.8  34.8  -8.6 -52.    5.2] | faltou [-0.4  1.5 -4.7  2.1 -0.1] graus
+[INFO] [1796452936.449791, 2165.218000]: [mission] fase "saida_sobe" it1: no frame da parede eixo=+12.2 prof=-5.7 alt=+25.4 mm (tolerância 30/20/10)
+[INFO] [1796452941.882296, 2170.513000]: [mission] fase "saida_sobe" it2: ponta (0.299, 2.775, 0.808) erro=0.0190 | degrau eixo 10.5° | rolagem 10.8° | IK pediu [-16.1  35.2  -7.5 -50.2   4.4] | faltou [ 0.4  2.7 -4.1  3.3 -0.3] graus
+[INFO] [1796452941.886052, 2170.517000]: [mission] fase "saida_sobe" it2: no frame da parede eixo=-4.4 prof=+0.9 alt=-18.5 mm (tolerância 30/20/10)
+[INFO] [1796452943.920439, 2172.524000]: [mission] fase "saida_sobe" it3: ponta (0.308, 2.777, 0.773) erro=0.0172 | degrau eixo 10.6° | rolagem 10.1° | IK pediu [-16.   34.5  -8.1 -50.7   4.8] | faltou [-0.3  1.2 -4.   2.3 -0.1] graus
+[INFO] [1796452943.923658, 2172.527000]: [mission] fase "saida_sobe" it3: no frame da parede eixo=+4.6 prof=+2.0 alt=+16.5 mm (tolerância 30/20/10)
+[INFO] [1796452956.472510, 2184.858000]: [mission] fase "saida_sobe" it4: ponta (0.296, 2.769, 0.804) erro=0.0170 | degrau eixo 10.4° | rolagem 10.2° | IK pediu [-16.   35.5  -7.5 -51.4   4.5] | faltou [ 0.3  2.4 -3.6  2.4 -0.3] graus
+[INFO] [1796452956.476509, 2184.862000]: [mission] fase "saida_sobe" it4: no frame da parede eixo=-7.8 prof=-5.4 alt=-14.2 mm (tolerância 30/20/10)
+[INFO] [1796452956.480842, 2184.866000]: [mission] âncora solta — 40 correções de deriva
+[INFO] [1796452956.492609, 2184.878000]: [mission] âncora engatada (fase "saida_eixo")
+[INFO] [1796452959.960237, 2188.307000]: [mission] fase "saida_eixo" it0: ponta (0.426, 2.775, 0.794) erro=0.0046 | degrau eixo 19.1° | rolagem 25.3° | IK pediu [-24.6  28.   -4.5 -38.9   5.4] | faltou [-0.1 -0.3  4.5 -0.2  0. ] graus
+[INFO] [1796452959.964606, 2188.312000]: [mission] fase "saida_eixo" it0: no frame da parede eixo=+2.4 prof=-0.3 alt=-4.0 mm (tolerância 20/20/15)
+[INFO] [1796452959.967142, 2188.315000]: [mission] fase "saida_eixo" alcançada em 1 iteração(ões) (0.0046 m)
+[INFO] [1796452959.972688, 2188.320000]: [mission] âncora engatada (fase "saida_fora")
+[INFO] [1796452964.123453, 2192.415000]: [mission] fase "saida_fora" it0: ponta (0.423, 2.677, 0.786) erro=0.0044 | degrau eixo 18.4° | rolagem 18.2° | IK pediu [-27.5  40.9  -4.2 -71.6  13. ] | faltou [ 0.2  3.2 -7.8  4.6  0.3] graus
+[INFO] [1796452964.125576, 2192.417000]: [mission] fase "saida_fora" it0: no frame da parede eixo=-1.1 prof=+2.0 alt=+3.8 mm (tolerância 30/20/20)
+[INFO] [1796452964.126769, 2192.419000]: [mission] fase "saida_fora" alcançada em 1 iteração(ões) (0.0044 m)
+[INFO] [1796452964.127872, 2192.420000]: [mission] RETRACT/afasta: RECUANDO 0.250 m só com as rodas
+[INFO] [1796452968.669621, 2196.871000]: [mission] RETRACT/afasta: concluído (0.251 m)
+[INFO] [1796452968.672457, 2196.874000]: [mission] postura "stow_home" comandada: [0.0, 1.1, -1.04, -1.7, 0.0]
+[INFO] [1796452972.632689, 2200.776000]: State machine transitioning 'RETRACT':'ok'-->'RETURN'
+[INFO] [1796452972.635095, 2200.778000]: [mission] RETURN — voltando a (-0.01, 1.00, 0.03 rad)
+[INFO] [1796452986.335350, 2214.229000]: [mission] RETURN: alinhado, avançando (1.01 m)
+[INFO] [1796452986.386457, 2214.279000]: [mission] teto por postura ativo no drive: v<=0.22 w<=0.50 rampa 0.51/1.48
+[INFO] [1796452994.234072, 2221.979000]: [mission] RETURN: chegou, ajustando heading final
+[INFO] [1796452994.285870, 2222.029000]: [mission] teto por postura ativo no drive: v<=0.22 w<=0.50 rampa 0.51/1.50
+[INFO] [1796453001.022539, 2228.629000]: [mission] RETURN: concluído
+[INFO] [1796453001.029237, 2228.635000]: [mission] RETURN/home: procurando os fins de curso (J4, J3, J2, J5, J1)
+[INFO] [1796453070.338851, 2297.137000]: [mission] RETURN/home: cinco switches achados — referência das juntas estabelecida
+[INFO] [1796453070.341246, 2297.139000]: [mission] postura "home" comandada: [0.0, 1.5708, -2.12058, 0.0, 0.0]
+[INFO] [1796453090.681646, 2317.241000]: [mission] RETURN/home: braço em HOME POSITION (J1/J5 em zero, J2 vertical, J3 no switch, J4 zero)
+[INFO] [1796453090.684884, 2317.245000]: State machine terminating 'RETURN':'home':'MISSION_OK'
+[INFO] [1796453090.687646, 2317.247000]: [mission] resultado: MISSION_OK
+... logging to /home/marco/.ros/log/ded4795a-f071-11f1-99dd-9c67d652ada5/roslaunch-shiroi-1775459.log
+Checking log directory for disk usage. This may take a while.
+Press Ctrl-C to interrupt
+]2;/home/marco/b166er/src/b166er_whole_body_control/launch/chave_mission.launch
+[1mstarted roslaunch server http://shiroi:43267/[0m
+
+SUMMARY
+========
+
+PARAMETERS
+ * /chave_mission/ancora_base: True
+ * /chave_mission/estado_final: 
+ * /chave_mission/estado_inicial: HOMING
+ * /chave_mission/pausa_por_fase: False
+ * /chave_mission/search_omega: 0.35
+ * /chave_mission/standoff_distance: 0.68
+ * /chave_mission/teste_vies_parede_mm: [0, 0, 0]
+ * /chave_mission/use_wholebody: False
+ * /chave_seccionadora_task/aproxima_lateral/modo: ik
+ * /chave_seccionadora_task/aproxima_lateral/offset_xyz_m: [-0.09, 0.003, 0....
+ * /chave_seccionadora_task/aproxima_lateral/tol_xyz_m: [0.04, 0.008, 0.005]
+ * /chave_seccionadora_task/arco1/arco_antecipacao_m: 0.015
+ * /chave_seccionadora_task/arco1/arco_raio_m: 0.2
+ * /chave_seccionadora_task/arco1/blade_angle_deg: 15
+ * /chave_seccionadora_task/arco1/deriva_eixo_max_m: 0.015
+ * /chave_seccionadora_task/arco1/modo: wb
+ * /chave_seccionadora_task/arco1/offset_xyz_m: [0.0, 0.0518, -0....
+ * /chave_seccionadora_task/arco1/soltura_recuo_min_m: 0.04
+ * /chave_seccionadora_task/arco1/tol_xyz_m: [0.04, 0.01, 0.015]
+ * /chave_seccionadora_task/arco2/arco_antecipacao_m: 0.015
+ * /chave_seccionadora_task/arco2/arco_raio_m: 0.2
+ * /chave_seccionadora_task/arco2/blade_angle_deg: 30
+ * /chave_seccionadora_task/arco2/deriva_eixo_max_m: 0.015
+ * /chave_seccionadora_task/arco2/modo: wb
+ * /chave_seccionadora_task/arco2/offset_xyz_m: [0.0, 0.1, -0.0518]
+ * /chave_seccionadora_task/arco2/tol_xyz_m: [0.04, 0.01, 0.015]
+ * /chave_seccionadora_task/atravessa/modo: ik
+ * /chave_seccionadora_task/atravessa/offset_xyz_m: [-0.01, 0.003, 0....
+ * /chave_seccionadora_task/atravessa/tol_xyz_m: [0.006, 0.006, 0....
+ * /chave_seccionadora_task/captura/modo: ik
+ * /chave_seccionadora_task/captura/offset_xyz_m: [-0.01, 0.0, -0.01]
+ * /chave_seccionadora_task/captura/tol_xyz_m: [0.006, 0.006, 0.01]
+ * /chave_seccionadora_task/desengata/modo: wb
+ * /chave_seccionadora_task/desengata/offset_xyz_m: [-0.09, 0.1, -0.0...
+ * /chave_seccionadora_task/desengata/tol_xyz_m: [0.015, 0.02, 0.02]
+ * /chave_seccionadora_task/desengata/wb_orientacao: False
+ * /chave_seccionadora_task/destrava/curso_alvo_m: 0.028
+ * /chave_seccionadora_task/destrava/curso_estagna_m: 0.01
+ * /chave_seccionadora_task/destrava/curso_margem_m: 0.002
+ * /chave_seccionadora_task/destrava/curso_min_m: 0.018
+ * /chave_seccionadora_task/destrava/curso_ref_alvo_captura: True
+ * /chave_seccionadora_task/destrava/curso_teto_m: 0.03
+ * /chave_seccionadora_task/destrava/modo: wb
+ * /chave_seccionadora_task/destrava/offset_xyz_m: [0.0, 0.0, -0.025]
+ * /chave_seccionadora_task/destrava/tol_xyz_m: [0.01, 0.006, 0.004]
+ * /chave_seccionadora_task/libera/deriva_eixo_max_m: 0.015
+ * /chave_seccionadora_task/libera/modo: wb
+ * /chave_seccionadora_task/libera/offset_xyz_m: [0.0, 0.03, -0.025]
+ * /chave_seccionadora_task/libera/tol_xyz_m: [0.04, 0.008, 0.006]
+ * /chave_seccionadora_task/orienta/modo: ik
+ * /chave_seccionadora_task/orienta/offset_xyz_m: [-0.09, 0.1, 0.0085]
+ * /chave_seccionadora_task/reassenta_sobe/tol_xyz_m: [0.03, 0.02, 0.005]
+ * /chave_seccionadora_task/saida_eixo/tol_xyz_m: [0.02, 0.02, 0.015]
+ * /chave_seccionadora_task/saida_fora/tol_xyz_m: [0.03, 0.02, 0.02]
+ * /chave_seccionadora_task/saida_sobe/tol_xyz_m: [0.03, 0.02, 0.01]
+ * /chave_seccionadora_task/target_frame: chave_olhal_link
+ * /fuzzy_wb_controller/fixed_gains: []
+ * /rosdistro: noetic
+ * /rosversion: 1.17.4
+
+NODES
+  /
+    chave_mission (b166er_whole_body_control/chave_mission.py)
+
+[1mROS_MASTER_URI=http://localhost:11311[0m
+]2;/home/marco/b166er/src/b166er_whole_body_control/launch/chave_mission.launch http://localhost:11311
+[1mprocess[chave_mission-1]: started with pid [1775569][0m
+[1m[chave_mission-1] process has finished cleanly
+log file: /home/marco/.ros/log/ded4795a-f071-11f1-99dd-9c67d652ada5/chave_mission-1*.log[0m
+all processes on machine have died, roslaunch will exit
+shutting down processing monitor...
+... shutting down processing monitor complete
+[1mdone[0m
