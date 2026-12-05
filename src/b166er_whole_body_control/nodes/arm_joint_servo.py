@@ -236,6 +236,9 @@ class ArmJointServo:
         self._lado_ov  = {}          # junta -> lado (sobrepõe home_side no passo da âncora)
         self._anc_passo = False
         self._park_tempo = bool(rospy.get_param('/arm_switches/park_por_tempo', True))
+        self._anc_v = math.radians(float(rospy.get_param('/arm_switches/ancora_v_deg', 2.0)))   # reencosto lento (> zona morta 1,5 °/s)
+        self._anc_afasta_s = float(rospy.get_param('/arm_switches/ancora_afasta_s', 1.5))
+        self._anc_fase, self._anc_t = 'chega', None
         _lo = np.radians(np.array(rospy.get_param('/arm_switches/lower_deg', np.degrees(JOINT_LOWER).tolist()), dtype=float))
         _up = np.radians(np.array(rospy.get_param('/arm_switches/upper_deg', np.degrees(JOINT_UPPER).tolist()), dtype=float))
         _mg = math.radians(float(rospy.get_param('/arm_switches/margem_deg', 1.5)))
@@ -332,6 +335,11 @@ class ArmJointServo:
         """Devolve v (rad/s) do homing, ou None se não há homing ativo."""
         if not self._homing:
             return None
+        if self._anc_passo:
+            v = self._passo_ancora()
+            if v is not None:
+                return v
+            return self._conclui_homing()    # passo da âncora terminou
         j = self._homing[0]
         agora = rospy.Time.now()
         if self._homing_t0 is None:
@@ -384,12 +392,7 @@ class ArmJointServo:
         elif self._ls[j] == lado:
             res = 'switch %+d em %.1f s' % (int(lado), t_j)
             rospy.loginfo('[arm_joint_servo] homing: %s no switch %+d (%.1f s)', JOINT_NAMES[j], int(lado), t_j)
-            if self._anc_passo and not self._todas_nos_switches():
-                # a junta da âncora chegou, mas outra relaxou e saiu do switch
-                # (ensaio de 05 Dez: J2 e J3 lidos 0): encosta todas de novo.
-                return self._encosta_todas()
-            if self._anc_passo:
-                self._publica_ancora()
+
             if self._home_park[j] is not None:
                 rospy.loginfo('[arm_joint_servo] homing: %s volta para %.1f° antes da próxima junta',
                               JOINT_NAMES[j], math.degrees(self._home_park[j]))
@@ -425,34 +428,35 @@ class ArmJointServo:
                 ja = self._anc_j
                 self._lado_ov = {ja: self._anc_lado}
                 self._anc_passo = True
-                self._homing = [ja]
-                self._homing_t0 = None
-                self._h_fase, self._h_tent, self._h_hist, self._h_t_rec = 'avanca', 0, [], None
+                self._anc_fase, self._anc_t = 'chega', rospy.Time.now()
+                self._homing = [ja]          # mantém o homing "ativo" (posturas e Fuzzy ignorados)
                 rospy.loginfo('[arm_joint_servo] homing: passo da ÂNCORA — %s ao switch %+d com as outras juntas nos fins de curso',
                               JOINT_NAMES[ja], int(self._anc_lado))
                 return np.zeros(5)
             rospy.logwarn('[arm_joint_servo] homing com falha — sem passo da âncora')
         if not self._homing:
-            self._anc_passo = False
-            self._lado_ov = {}
-            ok = all(r not in ('TIMEOUT', 'BLOQUEADA') for r in self._homing_resultado.values())
-            rospy.loginfo('[arm_joint_servo] homing concluído %s: %s', 'OK' if ok else 'COM FALHA', self._homing_resultado)
-            if not ok or self._apos_homing == 'switches':
-                self._pub_homed.publish(Bool(data=ok))
-                rospy.loginfo('[arm_joint_servo] homing: braço fica nos fins de curso')
-            elif self._apos_homing == 'stow':
-                self._pub_homed.publish(Bool(data=ok))
-                self._iniciar_postura(self._q_home, 'recolhido após homing')
-            else:
-                self._homing_para_home = True
-                self._iniciar_postura(self._q_home_pos, 'HOME POSITION após os switches')
-            return np.zeros(5)
-        if self._anc_passo:
-            return self._encosta_todas()
+            return self._conclui_homing()
         v = np.zeros(5)
         j = self._homing[0]
         v[j] = self._lado_ov.get(j, self._home_side[j]) * max(self._home_v[j], self._v_piso)
         return v
+
+    def _conclui_homing(self):
+        self._homing = []
+        self._anc_passo = False
+        self._lado_ov = {}
+        ok = all(r not in ('TIMEOUT', 'BLOQUEADA') for r in self._homing_resultado.values())
+        rospy.loginfo('[arm_joint_servo] homing concluído %s: %s', 'OK' if ok else 'COM FALHA', self._homing_resultado)
+        if not ok or self._apos_homing == 'switches':
+            self._pub_homed.publish(Bool(data=ok))
+            rospy.loginfo('[arm_joint_servo] homing: braço fica nos fins de curso')
+        elif self._apos_homing == 'stow':
+            self._pub_homed.publish(Bool(data=ok))
+            self._iniciar_postura(self._q_home, 'recolhido após homing')
+        else:
+            self._homing_para_home = True
+            self._iniciar_postura(self._q_home_pos, 'HOME POSITION após os switches')
+        return np.zeros(5)
 
     def _lados_ancora(self):
         return [int(self._lado_ov.get(k, self._home_side[k])) for k in range(5)]
@@ -468,6 +472,68 @@ class ArmJointServo:
         for k in range(5):
             if lados[k] != 0 and int(self._ls[k]) != lados[k]:
                 v[k] = lados[k] * max(0.5 * self._home_v[k], self._v_piso)
+        return v
+
+    def _passo_ancora(self):
+        """chega → afasta → reencosta devagar → publica → estaciona a junta da âncora.
+
+        Devolve v (rad/s) enquanto ativo; None quando terminou. O reencosto
+        lento existe porque, chegando a 5–10 °/s, as juntas passam do ângulo
+        em que o switch fecha: no ensaio de 05 Dez a âncora saiu com 1,6° de
+        rumo e ~2,7 cm de erro (com o J4 em cima a ferramenta fica quase
+        vertical, e J1 e J5 viram rumo da T265).
+        """
+        agora = rospy.Time.now()
+        dt = (agora - self._anc_t).to_sec()
+        lados = self._lados_ancora()
+        ja = self._anc_j
+        if self._anc_fase == 'chega':
+            if self._todas_nos_switches():
+                self._anc_fase, self._anc_t = 'afasta', agora
+                return np.zeros(5)
+            if dt > self._home_to:
+                rospy.logwarn('[arm_joint_servo] âncora: switches não fecharam juntos em %.0f s (lido %s) — sem âncora',
+                              self._home_to, [int(x) for x in self._ls])
+                self._homing_resultado['ANCORA'] = 'TIMEOUT'
+                self._anc_fase, self._anc_t = 'estaciona', agora
+                return np.zeros(5)
+            v = self._encosta_todas()
+            if int(self._ls[ja]) != lados[ja]:
+                v[ja] = lados[ja] * max(self._home_v[ja], self._v_piso)
+            return v
+        if self._anc_fase == 'afasta':
+            if dt >= self._anc_afasta_s:
+                self._anc_fase, self._anc_t = 'reencosta', agora
+                return np.zeros(5)
+            return -np.array(lados, dtype=float) * self._anc_v
+        if self._anc_fase == 'reencosta':
+            if self._todas_nos_switches():
+                self._publica_ancora()
+                self._homing_resultado['ANCORA'] = 'reencosto em %.1f s' % dt
+                self._anc_fase, self._anc_t = 'estaciona', agora
+                return np.zeros(5)
+            if dt > self._home_to:
+                rospy.logwarn('[arm_joint_servo] âncora: reencosto não fechou em %.0f s — sem âncora', self._home_to)
+                self._homing_resultado['ANCORA'] = 'TIMEOUT'
+                self._anc_fase, self._anc_t = 'estaciona', agora
+                return np.zeros(5)
+            v = np.zeros(5)
+            for k in range(5):
+                if lados[k] != 0 and int(self._ls[k]) != lados[k]:
+                    v[k] = lados[k] * self._anc_v
+            return v
+        # estaciona a junta da âncora por tempo a partir do switch
+        alvo = self._home_park[ja]
+        if alvo is None:
+            self._anc_passo = False
+            return None
+        ang0 = float(self._sw_ang[lados[ja]][ja])
+        vj = max(self._home_v[ja], self._v_piso)
+        if dt >= abs(alvo - ang0) / vj:
+            rospy.loginfo('[arm_joint_servo] âncora: %s estacionada por tempo em ~%.1f°', JOINT_NAMES[ja], math.degrees(alvo))
+            self._anc_passo = False
+            return None
+        v = np.zeros(5); v[ja] = math.copysign(vj, alvo - ang0)
         return v
 
     def _publica_ancora(self):
