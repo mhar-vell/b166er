@@ -24,7 +24,12 @@
 #
 # Convenção: lower = switch do lado negativo da junta (B nas placas),
 # upper = lado positivo (A).
-lower_deg: [-100.0, -31.5, -123.0, -100.0, -180.0]
+# J5 (2026-12-05): a bancada mediu o curso real em ~675° (25 Nov,
+# contagem pela câmera, ±45°): borda anti-horária a ~−135° das marcas
+# originais e horária a ~+540°. O Marco escolheu a borda ANTI-HORÁRIA
+# como origem do homing. −135 é PROVISÓRIO até medir com o giroscópio
+# da T265; o lado positivo fica em +180 como limite de software.
+lower_deg: [-100.0, -31.5, -123.0, -100.0, -135.0]
 upper_deg: [ 100.0, 106.0,    1.5,  100.0,  180.0]
 # margem_deg: o switch FECHA a esta distância antes do ângulo acima (um
 # switch mecânico atua antes do batente; na simulação o batente do ODE
@@ -49,7 +54,7 @@ margem_deg: 1.5
 # lados "aponta para trás"; se no laboratório o lado livre for o outro,
 # trocar para -1. Depois do último switch o servo vai à postura home de
 # arm_postures.yaml (J1/J5 em zero, J2/J3 onde os switches fecham, J4 0).
-home_side:   [1, 1, -1, -1, 1]
+home_side:   [1, 1, -1, -1, -1]   # J5 pela borda anti-horária (Marco, 01 Dez 2026)
 # J2 SÓ PARA TRÁS (Marco, 07 Out 2026): "quanto a J2 eu só faria o homing
 # para trás, nem tentaria fazer para baixo pois seria um risco". home_side
 # de J2 tem de ser +1 (o servo recusa −1). Os limites de trabalho do J2
@@ -74,3 +79,17 @@ home_park_deg: [999, 999, 999, 0.0, 999]
 home_park_tol_deg: 2.0
 home_v_deg:  [10.0, 5.0, 5.0, 5.0, 10.0]
 home_timeout_s: 40.0
+
+# ÂNCORA DA T265 (2026-12-05, RELATORIO65/67). O estimador supõe a base e a
+# T265 no mesmo referencial; no robô real a T265 nasce no punho. As juntas
+# só são conhecidas sem a T265 nos fins de curso, e o homing as visita uma
+# por vez. Depois da última junta, ancora_junta vai ao switch ancora_lado
+# (o J4 ao de CIMA: ponta para cima, longe do braço superior — o de baixo
+# com o J3 dobrado foi o choque de 14 Out). Nesse instante as cinco juntas
+# estão em fins de curso: o servo publica /b166er/arm_anchor e o estimador
+# alinha a T265 à base. Depois a junta volta a home_park_deg. 0 = sem âncora.
+ancora_junta: 4
+ancora_lado: 1
+# Estacionar depois do switch POR TEMPO a partir dele (velocidade conhecida),
+# não pela estimativa: antes da âncora a estimativa pode estar desalinhada.
+park_por_tempo: true

@@ -40,7 +40,7 @@ JOINT_NAMES   = ['J1', 'J2', 'J3', 'J4', 'J5']
 # preciso. Decisão do Marco (14 Out 2026): "vc vai considerar os switches
 # nas posições originais que Cerbaro adotou" — sim; "pode seguir com a
 # correção do modelo".
-JOINT_LOWER   = np.array([-1.71915, -0.52360, -2.12058, -1.71915, -3.11541])
+JOINT_LOWER   = np.array([-1.71915, -0.52360, -2.12058, -1.71915, -2.33001])   # J5: switch anti-horário −135° + 1,5° (provisório, 05 Dez 2026)
 JOINT_UPPER   = np.array([ 1.71915,  1.82387,  0.00000,  1.71915,  3.11541])
 # LIMITES DO J2 POR SOFTWARE (B166ER_J2_MIN_DEG / B166ER_J2_MAX_DEG, args
 # j2_min_deg / j2_max_deg de b166er_wb.launch e chave_mission.launch; vêm do
