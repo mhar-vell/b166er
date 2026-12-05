@@ -339,7 +339,9 @@ class ArmJointServo:
         lado = self._lado_ov.get(j, self._home_side[j])
         t_j = (agora - self._homing_t0).to_sec()
         def _proxima(resultado):
-            self._homing_resultado[JOINT_NAMES[j]] = resultado
+            # o passo da âncora tem resultado próprio; falhar nele falha o
+            # homing (sem âncora a estimativa fica desalinhada — inseguro)
+            self._homing_resultado['ANCORA' if self._anc_passo else JOINT_NAMES[j]] = resultado
             self._homing.pop(0); self._homing_t0 = None
             self._h_fase, self._h_tent, self._h_hist, self._h_t_rec = 'avanca', 0, [], None
         if self._h_fase == 'recua':
@@ -382,6 +384,10 @@ class ArmJointServo:
         elif self._ls[j] == lado:
             res = 'switch %+d em %.1f s' % (int(lado), t_j)
             rospy.loginfo('[arm_joint_servo] homing: %s no switch %+d (%.1f s)', JOINT_NAMES[j], int(lado), t_j)
+            if self._anc_passo and not self._todas_nos_switches():
+                # a junta da âncora chegou, mas outra relaxou e saiu do switch
+                # (ensaio de 05 Dez: J2 e J3 lidos 0): encosta todas de novo.
+                return self._encosta_todas()
             if self._anc_passo:
                 self._publica_ancora()
             if self._home_park[j] is not None:
@@ -441,9 +447,27 @@ class ArmJointServo:
                 self._homing_para_home = True
                 self._iniciar_postura(self._q_home_pos, 'HOME POSITION após os switches')
             return np.zeros(5)
+        if self._anc_passo:
+            return self._encosta_todas()
         v = np.zeros(5)
         j = self._homing[0]
         v[j] = self._lado_ov.get(j, self._home_side[j]) * max(self._home_v[j], self._v_piso)
+        return v
+
+    def _lados_ancora(self):
+        return [int(self._lado_ov.get(k, self._home_side[k])) for k in range(5)]
+
+    def _todas_nos_switches(self):
+        lados = self._lados_ancora()
+        return all(lados[k] != 0 and int(self._ls[k]) == lados[k] for k in range(5))
+
+    def _encosta_todas(self):
+        """Velocidade que leva cada junta fora do switch de volta a ele, devagar."""
+        lados = self._lados_ancora()
+        v = np.zeros(5)
+        for k in range(5):
+            if lados[k] != 0 and int(self._ls[k]) != lados[k]:
+                v[k] = lados[k] * max(0.5 * self._home_v[k], self._v_piso)
         return v
 
     def _publica_ancora(self):
