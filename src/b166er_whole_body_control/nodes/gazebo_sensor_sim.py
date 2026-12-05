@@ -21,6 +21,7 @@ além das juntas do braço (J1-J5). Este nó filtra pelo nome.
 """
 
 import rospy
+import math
 import numpy as np
 import tf2_ros
 from nav_msgs.msg import Odometry
@@ -72,6 +73,13 @@ class GazeboSensorSim:
 
         # Estado da base (do Gazebo) para montar T_world_base
         self._base_odom = None
+        # T265 COM ORIGEM PRÓPRIA (05 Dez 2026, RELATORIO67): a T265 real nasce
+        # na pose em que liga (no punho), gravidade alinhada, rumo arbitrário;
+        # aqui ela nascia no referencial do mundo, o mesmo da base, e escondia
+        # que o estimador supõe os dois iguais (RELATORIO65). Com true, publica
+        # relativo à primeira pose da câmera (só posição + rumo).
+        self._t265_origem_propria = bool(rospy.get_param('~t265_origem_propria', False))
+        self._T0_inv = None
         self._model_name = 'b166er'
         self._tf_broadcaster = tf2_ros.TransformBroadcaster()
 
@@ -135,6 +143,18 @@ class GazeboSensorSim:
 
         T_world_t265 = T_world_arm_base @ T_arm_t265
 
+        if self._t265_origem_propria:
+            if self._T0_inv is None and self._base_odom is not None:
+                yaw0 = math.atan2(T_world_t265[1, 0], T_world_t265[0, 0])
+                T0 = np.eye(4)
+                T0[0, 0], T0[0, 1], T0[1, 0], T0[1, 1] = math.cos(yaw0), -math.sin(yaw0), math.sin(yaw0), math.cos(yaw0)
+                T0[:3, 3] = T_world_t265[:3, 3]
+                self._T0_inv = np.linalg.inv(T0)
+                rospy.loginfo('[gazebo_sensor_sim] T265 com origem própria: nasceu em (%.3f, %.3f, %.3f), rumo %.1f°',
+                              T0[0, 3], T0[1, 3], T0[2, 3], math.degrees(yaw0))
+            if self._T0_inv is None:
+                return
+            T_world_t265 = self._T0_inv @ T_world_t265
         odom_t265 = _matrix_to_odometry(
             T_world_t265,
             frame_id=self._world_frame,

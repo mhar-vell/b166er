@@ -19,7 +19,8 @@ from nav_msgs.msg import Odometry
 from geometry_msgs.msg import PoseStamped
 from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Bool
-from tf.transformations import euler_from_quaternion, quaternion_from_euler, quaternion_matrix
+from tf.transformations import (euler_from_quaternion, quaternion_from_euler,
+                                 quaternion_from_matrix, quaternion_matrix)
 
 from b166er_whole_body_control.msg import RobotState
 from b166er_whole_body_control.kinematics import (
@@ -265,6 +266,17 @@ class StateEstimator:
             rospy.Subscriber(self._imu_topic, Imu, self._cb_imu, queue_size=20)
         rospy.Subscriber(self._pioneer_topic, Odometry, self._cb_pioneer)
         rospy.Subscriber(self._t265_topic,    Odometry, self._cb_t265)
+        # ALINHAMENTO T265 → BASE (05 Dez 2026, RELATORIO65/67). O estimador
+        # supõe a pose da T265 e a da base no MESMO referencial; no robô real a
+        # T265 nasce na própria pose (no punho). _C leva o referencial da T265
+        # ao da base (posição + rumo; roll/pitch já vêm da gravidade). Começa
+        # na identidade (a simulação antiga, em que os dois coincidem) e é
+        # recalculada a cada /b166er/arm_anchor: juntas nos fins de curso,
+        # conhecidas sem a T265 → T265 esperada = base · montagem · FK(q).
+        self._C = np.eye(4)
+        self._t265_raw = None
+        self._alinhado = False
+        rospy.Subscriber('/b166er/arm_anchor', JointState, self._cb_anchor, queue_size=1)
         if self._use_joint_states_seed:
             rospy.Subscriber('/joint_states', JointState,
                              self._cb_joint_states, queue_size=1)
@@ -474,7 +486,50 @@ class StateEstimator:
         t = self._t265_odom.header.stamp.to_sec()
         st, msg = min(buf, key=lambda x: abs(x[0] - t))
         return msg if abs(st - t) <= self._base_sync_max_dt else self._base_odom
-    def _cb_t265(self, msg):    self._t265_odom = msg
+    def _cb_t265(self, msg):
+        """Guarda a T265 crua e publica para dentro a versão alinhada."""
+        self._t265_raw = msg
+        if self._alinhado:
+            T = self._C @ _odom_to_matrix(msg)
+            out = Odometry()
+            out.header = msg.header
+            out.child_frame_id = msg.child_frame_id
+            out.pose.pose.position.x, out.pose.pose.position.y, out.pose.pose.position.z = T[:3, 3]
+            q = quaternion_from_matrix(T)
+            (out.pose.pose.orientation.x, out.pose.pose.orientation.y,
+             out.pose.pose.orientation.z, out.pose.pose.orientation.w) = q
+            out.pose.covariance = msg.pose.covariance
+            out.twist = msg.twist          # no referencial do corpo: não muda
+            self._t265_odom = out
+        else:
+            self._t265_odom = msg
+
+    def _cb_anchor(self, msg):
+        """Juntas nos fins de curso: recalcula o alinhamento T265 → base."""
+        if len(msg.position) != 5 or self._t265_raw is None or self._base_odom is None:
+            rospy.logwarn('[state_estimator] âncora recebida sem T265/base — ignorada')
+            return
+        q = np.array(msg.position, dtype=float)
+        T_exp = _odom_to_matrix(self._base_odom_sync()) @ T_BASELINK_ARM @ fk_arm(q)
+        T_raw = _odom_to_matrix(self._t265_raw)
+        Cf = T_exp @ np.linalg.inv(T_raw)
+        # Só rumo + translação: roll/pitch dos dois referenciais vêm da
+        # gravidade; o resíduo neles é ruído da FK e da montagem.
+        yaw = math.atan2(Cf[1, 0], Cf[0, 0])
+        Rz = np.eye(4)
+        Rz[0, 0], Rz[0, 1], Rz[1, 0], Rz[1, 1] = math.cos(yaw), -math.sin(yaw), math.sin(yaw), math.cos(yaw)
+        Rz[:3, 3] = T_exp[:3, 3] - Rz[:3, :3] @ T_raw[:3, 3]
+        antes = self._C.copy()
+        self._C, self._alinhado = Rz, True
+        d = Rz @ np.linalg.inv(antes)
+        rospy.loginfo('[state_estimator] T265 ALINHADA pela âncora: rumo %+.2f°, translação (%.3f, %.3f, %.3f) m '
+                      '(mudou %+.2f° e %.3f m em relação ao alinhamento anterior)',
+                      math.degrees(yaw), Rz[0, 3], Rz[1, 3], Rz[2, 3],
+                      math.degrees(math.atan2(d[1, 0], d[0, 0])), float(np.linalg.norm(d[:3, 3])))
+        # a estimativa das juntas recomeça dos switches (o seed anterior foi
+        # calculado com o alinhamento velho)
+        self._q_arm = q.copy()
+        self._q_arm_prev = q.copy()
 
     def _cb_posture_target(self, msg):
         if len(msg.position) == 5:
