@@ -105,6 +105,9 @@
   <arg name="imu_mount" default="l1"
        doc="l1 | chassi — onde a AHRS-8 está presa (ver movemaster.urdf.xacro).
             l1 = robô hoje; chassi = posição decidida pelo Marco em 2026-12-01."/>
+  <arg name="t265_origem_propria" default="false"
+       doc="Simulação: a T265 nasce na própria pose, como a real (RELATORIO67).
+            false = no referencial do mundo, igual à base (comportamento antigo)."/>
   <arg name="base_yaw_source" default="odom"
        doc="odom | imu — de onde o state_estimator tira o rumo da base. A
             odometria do Pioneer superestima o giro no lugar ~9× (bancada,
@@ -276,7 +279,9 @@
     <node name="gazebo_sensor_sim"
           pkg="b166er_whole_body_control"
           type="gazebo_sensor_sim.py"
-          output="screen"/>
+          output="screen">
+      <param name="t265_origem_propria" value="$(arg t265_origem_propria)"/>
+    </node>
 
     <!-- braco:=posicao — ponte histórica: integra vel → posição e comanda
          os controladores de POSIÇÃO do Gazebo -->
